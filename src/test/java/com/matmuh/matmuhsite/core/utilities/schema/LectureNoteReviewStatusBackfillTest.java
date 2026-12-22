@@ -29,14 +29,14 @@ class LectureNoteReviewStatusBackfillTest {
 
     private UUID lecture() {
         var id = UUID.randomUUID();
-        jdbc.update("INSERT INTO lectures (id, code, name, slug, created_at, is_deleted, version) VALUES (?, ?, ?, ?, now(), false, 0)",
+        jdbc.update("INSERT INTO lectures (id, code, name, slug, created_at, updated_at, is_deleted, version) VALUES (?, ?, ?, ?, now(), now(), false, 0)",
                 id, MARK, MARK, MARK);
         return id;
     }
 
     private void note(UUID lectureId, String title, Boolean approved, String status) {
-        jdbc.update("INSERT INTO lecture_notes (id, lecture_id, title, is_approved, review_status, view_count, created_at, is_deleted) "
-                        + "VALUES (?, ?, ?, ?, ?, 0, now(), false)",
+        jdbc.update("INSERT INTO lecture_notes (id, lecture_id, title, is_approved, review_status, view_count, created_at, updated_at, is_deleted) "
+                        + "VALUES (?, ?, ?, ?, ?, 0, now(), now(), false)",
                 UUID.randomUUID(), lectureId, title, approved, status);
     }
 

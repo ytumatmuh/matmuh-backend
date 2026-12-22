@@ -96,14 +96,14 @@ class UsageSummaryTest {
     }
 
     private void note(UUID lecture, UUID uploader, String status, int views, boolean deleted) {
-        jdbc.update("INSERT INTO lecture_notes (id, is_deleted, created_at, created_by_id, lecture_id, review_status, type, view_count) "
-                + "VALUES (?, ?, now(), ?, ?, ?, 'OTHER', ?)", UUID.randomUUID(), deleted, uploader, lecture, status, views);
+        jdbc.update("INSERT INTO lecture_notes (id, is_deleted, created_at, updated_at, created_by_id, lecture_id, review_status, type, view_count) "
+                + "VALUES (?, ?, now(), now(), ?, ?, ?, 'OTHER', ?)", UUID.randomUUID(), deleted, uploader, lecture, status, views);
     }
 
     private UUID offering(UUID lecture, boolean deleted) {
         var id = UUID.randomUUID();
-        jdbc.update("INSERT INTO lecture_offerings (id, is_deleted, created_at, lecture_id, academic_year, semester, group_number) "
-                + "VALUES (?, ?, now(), ?, '2026-2027', 'FALL', 1)", id, deleted, lecture);
+        jdbc.update("INSERT INTO lecture_offerings (id, is_deleted, created_at, updated_at, lecture_id, academic_year, semester, group_number) "
+                + "VALUES (?, ?, now(), now(), ?, '2026-2027', 'FALL', 1)", id, deleted, lecture);
         return id;
     }
 
@@ -197,7 +197,7 @@ class UsageSummaryTest {
     @Test
     void notesEnrollmentsAndPublishedContentCountOnlyLiveRows() throws Exception {
         var lecture = UUID.randomUUID();
-        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, code, name, slug, version) VALUES (?, false, now(), ?, 'Kullanım', ?, 0)",
+        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, updated_at, code, name, slug, version) VALUES (?, false, now(), now(), ?, 'Kullanım', ?, 0)",
                 lecture, "USG" + lecture.toString().substring(0, 8), "usage-" + lecture);
         var first = student();
         var second = student();

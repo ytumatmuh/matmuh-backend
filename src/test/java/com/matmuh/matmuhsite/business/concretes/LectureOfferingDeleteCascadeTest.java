@@ -250,8 +250,8 @@ class LectureOfferingDeleteCascadeTest {
         var noteId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO lecture_notes (id, lecture_id, lecture_offering_id, title, review_status, type, view_count,
-                                           created_at, is_deleted, created_by_id)
-                VALUES (?, ?, ?, ?, 'APPROVED', 'OTHER', 0, now(), false, ?)
+                                           created_at, updated_at, is_deleted, created_by_id)
+                VALUES (?, ?, ?, ?, 'APPROVED', 'OTHER', 0, now(), now(), false, ?)
                 """, noteId, lecture.getId(), offering.getId(), MARK, student.getId());
         return noteId;
     }

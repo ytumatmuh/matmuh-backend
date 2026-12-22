@@ -1,6 +1,5 @@
 package com.matmuh.matmuhsite.dataAccess.abstracts;
 
-import com.matmuh.matmuhsite.entities.Lecture;
 import com.matmuh.matmuhsite.entities.LectureNote;
 import com.matmuh.matmuhsite.entities.NoteReviewStatus;
 import com.matmuh.matmuhsite.entities.NoteType;
@@ -22,23 +21,22 @@ import java.util.UUID;
 @Repository
 public interface LectureNoteDao extends JpaRepository<LectureNote, UUID> {
 
-    @EntityGraph(attributePaths = {"lectureOffering", "lectureOffering.staff", "createdBy", "approvedBy", "file"})
-    List<LectureNote> findByLectureAndStatus(Lecture lecture, NoteReviewStatus status);
-
-
+    // Süzme fk() ile: Hibernate 7.4'ten beri `ilişki.id` hedef tabloya inner join atar ve hedefin
+    // @SQLRestriction'ını uygular; ilişkisi boş ya da hedefi silinmiş satırlar sessizce düşer.
     @EntityGraph(attributePaths = {"lectureOffering", "lectureOffering.staff", "createdBy", "approvedBy", "file"})
     @Query("""
             SELECT n FROM LectureNote n
-            WHERE n.lecture = :lecture
+            WHERE fk(n.lecture) = :lectureId
               AND n.status = :status
               AND (:filterByType = false OR n.type IN :types)
             """)
-    List<LectureNote> findVisibleByLecture(@Param("lecture") Lecture lecture,
+    List<LectureNote> findVisibleByLecture(@Param("lectureId") UUID lectureId,
                                            @Param("status") NoteReviewStatus status,
                                            @Param("filterByType") boolean filterByType,
                                            @Param("types") Collection<NoteType> types);
 
-    long countByCreatedByIdAndStatus(UUID createdById, NoteReviewStatus status);
+    @Query("SELECT COUNT(n) FROM LectureNote n WHERE fk(n.createdBy) = :createdById AND n.status = :status")
+    long countByCreatedByIdAndStatus(@Param("createdById") UUID createdById, @Param("status") NoteReviewStatus status);
 
     // @SQLRestriction silinen notları gizler; yükle-sil-yükle döngüsü de sayılsın diye native.
     @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM lecture_notes WHERE created_by_id = :userId AND created_at >= :since")
@@ -77,34 +75,38 @@ public interface LectureNoteDao extends JpaRepository<LectureNote, UUID> {
     @Query("UPDATE LectureNote n SET n.viewCount = n.viewCount + 1 WHERE n.id = :id")
     void incrementViewCount(@Param("id") UUID id);
 
+    // Native: Hibernate 7.4 JPQL'deki `SET n.lectureOffering = null` için notun id'sini null yapan SQL üretiyor (HHH-21067).
     @Modifying
-    @Query("UPDATE LectureNote n SET n.lectureOffering = null WHERE n.lectureOffering.id IN :offeringIds")
+    @Query(nativeQuery = true, value = """
+            UPDATE lecture_notes SET lecture_offering_id = NULL
+            WHERE lecture_offering_id IN (:offeringIds) AND is_deleted = false
+            """)
     int detachFromOfferings(@Param("offeringIds") Collection<UUID> offeringIds);
 
-    @Query("""
-            SELECT n.lecture.id, COUNT(n)
-            FROM LectureNote n
-            WHERE n.status = com.matmuh.matmuhsite.entities.NoteReviewStatus.APPROVED
-              AND n.lecture.id IN :lectureIds
-            GROUP BY n.lecture.id
+    // Native: Hibernate 7.2 fk()'yi SELECT'te çalıştıramıyor.
+    @Query(nativeQuery = true, value = """
+            SELECT lecture_id, COUNT(*)
+            FROM lecture_notes
+            WHERE is_deleted = false
+              AND review_status = 'APPROVED'
+              AND lecture_id IN (:lectureIds)
+            GROUP BY lecture_id
             """)
     List<Object[]> countApprovedByLectureIds(@Param("lectureIds") Collection<UUID> lectureIds);
-
-    Page<LectureNote> findByLectureAndStatus(Lecture lecture, NoteReviewStatus status, Pageable pageable);
 
     @Query(value = """
             SELECT n FROM LectureNote n
             LEFT JOIN FETCH n.lectureOffering o
             LEFT JOIN FETCH o.staff i
-            LEFT JOIN FETCH n.createdBy
+            LEFT JOIN FETCH n.createdBy u
             LEFT JOIN FETCH n.approvedBy
             LEFT JOIN FETCH n.file
             WHERE n.status IN :statuses
               AND (:filterByType = false OR n.type IN :types)
-              AND (:lectureId IS NULL OR n.lecture.id = :lectureId)
+              AND (:lectureId IS NULL OR fk(n.lecture) = :lectureId)
               AND (:offeringId IS NULL OR o.id = :offeringId)
               AND (:staffId IS NULL OR i.id = :staffId)
-              AND (:uploaderId IS NULL OR n.createdBy.id = :uploaderId)
+              AND (:uploaderId IS NULL OR u.id = :uploaderId)
               AND (CAST(:search AS String) IS NULL
                    OR LOWER(n.title) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(n.description) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
@@ -115,10 +117,10 @@ public interface LectureNoteDao extends JpaRepository<LectureNote, UUID> {
             LEFT JOIN o.staff i
             WHERE n.status IN :statuses
               AND (:filterByType = false OR n.type IN :types)
-              AND (:lectureId IS NULL OR n.lecture.id = :lectureId)
+              AND (:lectureId IS NULL OR fk(n.lecture) = :lectureId)
               AND (:offeringId IS NULL OR o.id = :offeringId)
               AND (:staffId IS NULL OR i.id = :staffId)
-              AND (:uploaderId IS NULL OR n.createdBy.id = :uploaderId)
+              AND (:uploaderId IS NULL OR fk(n.createdBy) = :uploaderId)
               AND (CAST(:search AS String) IS NULL
                    OR LOWER(n.title) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(n.description) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))

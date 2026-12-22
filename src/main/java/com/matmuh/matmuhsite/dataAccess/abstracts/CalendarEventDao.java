@@ -25,11 +25,12 @@ public interface CalendarEventDao extends JpaRepository<CalendarEvent, UUID> {
     List<CalendarEvent> findInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     // "Ders Programım": kayıtlı olunan açılışların sınavları + derse bağlı olmayan genel kayıtlar.
+    // fk(): `ilişki.id` ile süzmek hedefi boş ya da silinmiş satırı düşürür (bkz. LectureNoteDao).
     @EntityGraph(attributePaths = {"lectureOffering", "lectureOffering.lecture", "lectureOffering.staff"})
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.startsAt < :to AND COALESCE(e.endsAt, e.startsAt) >= :from
-              AND (e.lectureOffering IS NULL OR e.lectureOffering.id IN :offeringIds)
+              AND (fk(e.lectureOffering) IS NULL OR fk(e.lectureOffering) IN :offeringIds)
             ORDER BY e.startsAt ASC
             """)
     List<CalendarEvent> findInRangeForOfferings(@Param("from") LocalDateTime from,
@@ -37,6 +38,6 @@ public interface CalendarEventDao extends JpaRepository<CalendarEvent, UUID> {
                                                 @Param("offeringIds") Collection<UUID> offeringIds);
 
     @Modifying
-    @Query("DELETE FROM CalendarEvent e WHERE e.lectureOffering.id IN :offeringIds")
+    @Query("DELETE FROM CalendarEvent e WHERE fk(e.lectureOffering) IN :offeringIds")
     int deleteByLectureOfferingIdIn(@Param("offeringIds") Collection<UUID> offeringIds);
 }
