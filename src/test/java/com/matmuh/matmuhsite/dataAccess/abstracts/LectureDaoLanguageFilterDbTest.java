@@ -92,8 +92,8 @@ class LectureDaoLanguageFilterDbTest {
     private String save(String suffix, InstructionLanguage... languages) {
         var code = MARK + suffix;
         var id = UUID.randomUUID();
-        jdbc.update("INSERT INTO lectures (id, code, name, slug, weekly_hours, local_credit, ects, created_at, is_deleted, version) "
-                        + "VALUES (?, ?, ?, ?, 0, 0, 0, now(), false, 0)",
+        jdbc.update("INSERT INTO lectures (id, code, name, slug, weekly_hours, local_credit, ects, created_at, updated_at, is_deleted, version) "
+                        + "VALUES (?, ?, ?, ?, 0, 0, 0, now(), now(), false, 0)",
                 id, code, code, code);
         for (var language : languages) {
             jdbc.update("INSERT INTO lecture_languages (lecture_id, language) VALUES (?, ?)", id, language.name());

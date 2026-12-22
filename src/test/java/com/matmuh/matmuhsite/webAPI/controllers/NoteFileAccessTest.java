@@ -64,7 +64,7 @@ class NoteFileAccessTest {
         editor = user(Role.ROLE_USER, Role.ROLE_EDITOR);
         admin = user(Role.ROLE_USER, Role.ROLE_ADMIN);
         lecture = UUID.randomUUID();
-        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, code, name, slug, version) VALUES (?, false, now(), ?, 'Dosya', ?, 0)",
+        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, updated_at, code, name, slug, version) VALUES (?, false, now(), now(), ?, 'Dosya', ?, 0)",
                 lecture, "DSY" + lecture.toString().substring(0, 8), "dosya-" + lecture);
     }
 
@@ -79,10 +79,10 @@ class NoteFileAccessTest {
 
     private UUID note(String status, boolean deleted) {
         var id = UUID.randomUUID();
-        jdbc.update("INSERT INTO media (id, media_type, is_deleted, created_at, file_name, file_url, created_by_id) "
-                + "VALUES (?, 'FILE', ?, now(), 'not.docx', ?, ?)", id, deleted, fileOf(id), uploader.getId());
-        jdbc.update("INSERT INTO lecture_notes (id, is_deleted, created_at, created_by_id, lecture_id, file_id, preview_url, review_status, type, view_count) "
-                + "VALUES (?, ?, now(), ?, ?, ?, ?, ?, 'OTHER', 0)", id, deleted, uploader.getId(), lecture, id, previewOf(id), status);
+        jdbc.update("INSERT INTO media (id, media_type, is_deleted, created_at, updated_at, file_name, file_url, created_by_id) "
+                + "VALUES (?, 'FILE', ?, now(), now(), 'not.docx', ?, ?)", id, deleted, fileOf(id), uploader.getId());
+        jdbc.update("INSERT INTO lecture_notes (id, is_deleted, created_at, updated_at, created_by_id, lecture_id, file_id, preview_url, review_status, type, view_count) "
+                + "VALUES (?, ?, now(), now(), ?, ?, ?, ?, ?, 'OTHER', 0)", id, deleted, uploader.getId(), lecture, id, previewOf(id), status);
         return id;
     }
 

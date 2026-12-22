@@ -104,8 +104,8 @@ class LectureNoteUploadTest {
         uploader = user.getId();
         token = jwtService.generateToken(user);
         lecture = UUID.randomUUID();
-        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, code, name, slug, weekly_hours, local_credit, version) "
-                        + "VALUES (?, false, now(), ?, 'Yükleme', ?, 0, 0, 0)",
+        jdbc.update("INSERT INTO lectures (id, is_deleted, created_at, updated_at, code, name, slug, weekly_hours, local_credit, version) "
+                        + "VALUES (?, false, now(), now(), ?, 'Yükleme', ?, 0, 0, 0)",
                 lecture, "UPL" + lecture.toString().substring(0, 8), "upload-" + lecture);
 
         when(storageService.uploadFile(any(), anyString(), any(), any())).thenReturn(FILE_KEY);
