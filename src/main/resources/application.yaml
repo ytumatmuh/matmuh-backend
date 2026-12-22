@@ -63,7 +63,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:9001}
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework
   tomcat:
     max-swallow-size: -1
   servlet:
