@@ -19,6 +19,10 @@ public class PreviewProperties {
 
     private int timeoutSeconds = 30;
 
+    private int maxConcurrent = 2;
+
+    private int queueSeconds = 20;
+
     private Set<String> convertibleExtensions = new LinkedHashSet<>(List.of(
             "doc", "docx", "xls", "xlsx", "ppt", "pptx"));
 
