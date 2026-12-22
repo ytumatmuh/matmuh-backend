@@ -43,7 +43,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-// Graph susarsa giriş isteği asılı kalmamalı; süre aşımı öteki Graph hataları gibi error=department ile biter.
+// Graph susarsa giriş isteği asılı kalmamalı; süre aşımı bölüm reddi değil, "ulaşılamadı" sayılır.
 class OAuth2LoginGraphTimeoutTest {
 
     private static final String CALLBACK = "https://site.test/auth/callback";
@@ -70,7 +70,7 @@ class OAuth2LoginGraphTimeoutTest {
         frontend.setCallbackUrl(CALLBACK);
 
         handler = new OAuth2LoginSuccessHandler(mock(JwtService.class), userService, clients, refreshTokenService,
-                new AuthCookieFactory(new CookieProperties()), frontend);
+                new AuthCookieFactory(new CookieProperties()), new LoginReturnAddress(frontend));
         ReflectionTestUtils.setField(handler, "allowedTenantId", "school");
     }
 
@@ -110,7 +110,7 @@ class OAuth2LoginGraphTimeoutTest {
     }
 
     private void assertRejected(MockHttpServletResponse response) {
-        assertEquals(CALLBACK + "?error=department", response.getRedirectedUrl());
+        assertEquals(CALLBACK + "?error=unavailable", response.getRedirectedUrl());
         assertEquals(0, response.getHeaders("Set-Cookie").size());
         verifyNoInteractions(userService, refreshTokenService);
     }
