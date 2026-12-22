@@ -3,6 +3,7 @@ package com.matmuh.matmuhsite.business.concretes;
 import com.matmuh.matmuhsite.business.abstracts.FileService;
 import com.matmuh.matmuhsite.business.abstracts.LectureNoteService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
+import com.matmuh.matmuhsite.business.constants.FileMessages;
 import com.matmuh.matmuhsite.business.constants.LectureNoteMessages;
 import com.matmuh.matmuhsite.business.constants.LectureOfferingMessages;
 import com.matmuh.matmuhsite.core.dtos.common.PageDto;
@@ -217,25 +218,30 @@ public class LectureNoteManager implements LectureNoteService {
     }
 
 
+    // Nota ait olmayan anahtar (CMS eki) buradan geçmez, erişimi güvenlik zincirinin kararı.
     @Override
     @Transactional
-    public void recordView(String storageKey) {
-        var noteId = lectureNoteDao.findIdByFileKey(storageKey).orElse(null);
-        if (noteId == null) {
+    public void openFile(String storageKey) {
+        var notes = lectureNoteDao.findOwnersOfFile(storageKey);
+        if (notes.isEmpty()) {
             return;
         }
 
-        var viewer = securityService.getAuthenticatedUserFromContext();
-        var uploaderId = lectureNoteDao.findById(noteId)
-                .map(LectureNote::getCreatedBy)
-                .map(User::getId)
-                .orElse(null);
+        var viewerId = securityService.getAuthenticatedUserFromContext().getId();
+        var admin = isAdmin();
+        var note = notes.stream()
+                .filter(owner -> admin || mayOpen(owner, viewerId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(FileMessages.FILE_NOT_FOUND_ERROR));
 
-        if (viewer.getId().equals(uploaderId)) {
-            return;
+        if (note.getOriginal() && !note.getDeleted() && !viewerId.equals(note.getUploaderId())) {
+            lectureNoteDao.incrementViewCount(note.getNoteId());
         }
+    }
 
-        lectureNoteDao.incrementViewCount(noteId);
+    private boolean mayOpen(LectureNoteDao.FileOwner note, UUID viewerId) {
+        return !note.getDeleted()
+                && (NoteReviewStatus.APPROVED.name().equals(note.getStatus()) || viewerId.equals(note.getUploaderId()));
     }
 
     @Override

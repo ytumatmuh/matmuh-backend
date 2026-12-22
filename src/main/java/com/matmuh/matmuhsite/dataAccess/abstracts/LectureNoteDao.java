@@ -47,8 +47,30 @@ public interface LectureNoteDao extends JpaRepository<LectureNote, UUID> {
     @Query(nativeQuery = true, value = "SELECT id FROM users WHERE id = :userId FOR NO KEY UPDATE")
     UUID lockUploader(@Param("userId") UUID userId);
 
-    @Query("SELECT n.id FROM LectureNote n WHERE n.file.fileUrl = :storageKey")
-    Optional<UUID> findIdByFileKey(@Param("storageKey") String storageKey);
+    interface FileOwner {
+        UUID getNoteId();
+
+        UUID getUploaderId();
+
+        String getStatus();
+
+        boolean getDeleted();
+
+        boolean getOriginal();
+    }
+
+    // Silinmiş not da bulunmalı: bulunamayan anahtar "nota ait değil" sayılıp açılırdı.
+    @Query(nativeQuery = true, value = """
+            SELECT n.id AS "noteId",
+                   n.created_by_id AS "uploaderId",
+                   n.review_status AS "status",
+                   n.is_deleted AS "deleted",
+                   COALESCE(m.file_url = :storageKey, false) AS "original"
+            FROM lecture_notes n
+            LEFT JOIN media m ON m.id = n.file_id
+            WHERE m.file_url = :storageKey OR n.preview_url = :storageKey
+            """)
+    List<FileOwner> findOwnersOfFile(@Param("storageKey") String storageKey);
 
 
     @Modifying

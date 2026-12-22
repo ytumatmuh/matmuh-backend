@@ -36,11 +36,12 @@ public class StorageDownloadController {
     }
 
     @Operation(summary = "Korumalı dosyayı indir",
-            description = "Giriş yapmış kullanıcıyı, kısa süreli imzalı bir depolama bağlantısına yönlendirir. Süre dolduğunda bağlantı çalışmaz.")
+            description = "Giriş yapmış kullanıcıyı, kısa süreli imzalı bir depolama bağlantısına yönlendirir. Süre dolduğunda bağlantı çalışmaz. "
+                    + "Onaylı olmayan notun dosyası yalnız yükleyene ve ADMIN'e, silinmiş notunki yalnız ADMIN'e açılır; diğerleri 404 alır.")
     @GetMapping("/files/**")
     public ResponseEntity<Void> downloadPrivate(HttpServletRequest request) {
         var key = keyOf(request);
-        lectureNoteService.recordView(key);
+        lectureNoteService.openFile(key);
         return redirect(storageService.presignedUrl(key));
     }
 
