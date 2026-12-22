@@ -4,6 +4,7 @@ import com.matmuh.matmuhsite.business.abstracts.StaffService;
 import com.matmuh.matmuhsite.business.constants.StaffMessages;
 import com.matmuh.matmuhsite.core.dtos.common.PageDto;
 import com.matmuh.matmuhsite.core.dtos.staff.request.CreateStaffRequestDto;
+import com.matmuh.matmuhsite.core.helpers.OfferingDependents;
 import com.matmuh.matmuhsite.core.helpers.UniqueSlugResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,7 @@ import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.mappers.StaffMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
+import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.OfficeHour;
 import com.matmuh.matmuhsite.entities.Staff;
 import com.matmuh.matmuhsite.entities.StaffGroup;
@@ -29,10 +31,12 @@ public class StaffManager implements StaffService {
 
     private final StaffDao staffDao;
     private final StaffMapper staffMapper;
+    private final OfferingDependents offeringDependents;
 
-    public StaffManager(StaffDao staffDao, StaffMapper staffMapper) {
+    public StaffManager(StaffDao staffDao, StaffMapper staffMapper, OfferingDependents offeringDependents) {
         this.staffDao = staffDao;
         this.staffMapper = staffMapper;
+        this.offeringDependents = offeringDependents;
     }
 
     @Override
@@ -79,6 +83,9 @@ public class StaffManager implements StaffService {
             return new ResourceNotFoundException(StaffMessages.STAFF_NOT_FOUND);
         });
 
+        // Açılışlar JPA cascade ile soft-delete olur; saat, kayıt ve sınav tarihleri LectureManager.deleteLecture
+        // ile aynı kuralla düşer, yoksa silinen hocanın sınavı genel takvimde kalır.
+        offeringDependents.detach(staff.getOfferings().stream().map(LectureOffering::getId).toList());
         staffDao.delete(staff);
         log.info("Staff soft deleted with ID: {}", id);
     }

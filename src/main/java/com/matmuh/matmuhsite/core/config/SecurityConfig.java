@@ -6,6 +6,7 @@ import com.matmuh.matmuhsite.core.exceptionHandlers.CustomAuthenticationEntryPoi
 import com.matmuh.matmuhsite.core.properties.StudentPortalProperties;
 import com.matmuh.matmuhsite.core.security.JwtAuthFilter;
 import com.matmuh.matmuhsite.core.security.ServiceKeyAuthFilter;
+import com.matmuh.matmuhsite.core.security.oauth2.OAuth2LoginFailureHandler;
 import com.matmuh.matmuhsite.core.security.oauth2.OAuth2LoginSuccessHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,7 @@ public class SecurityConfig {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
     private final CustomAuthenticationEntryPointHandler customAuthenticationEntryPointHandler;
     private final OAuth2AuthorizationRequestResolver authorizationRequestResolver;
@@ -45,6 +47,7 @@ public class SecurityConfig {
             UserService userService,
             PasswordEncoder passwordEncoder,
             OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
+            OAuth2LoginFailureHandler oAuth2LoginFailureHandler,
             CustomAccessDeniedHandler customAccessDeniedHandler,
             CustomAuthenticationEntryPointHandler customAuthenticationEntryPointHandler,
             OAuth2AuthorizationRequestResolver authorizationRequestResolver,
@@ -54,6 +57,7 @@ public class SecurityConfig {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.oAuth2LoginSuccessHandler = oAuth2LoginSuccessHandler;
+        this.oAuth2LoginFailureHandler = oAuth2LoginFailureHandler;
         this.customAccessDeniedHandler = customAccessDeniedHandler;
         this.customAuthenticationEntryPointHandler = customAuthenticationEntryPointHandler;
         this.authorizationRequestResolver = authorizationRequestResolver;
@@ -97,6 +101,7 @@ public class SecurityConfig {
                                 .baseUri("/api/login/oauth2/code/*")
                         )
                         .successHandler(oAuth2LoginSuccessHandler)
+                        .failureHandler(oAuth2LoginFailureHandler)
                 )
                 .build();
     }
