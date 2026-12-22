@@ -161,6 +161,15 @@ class StudentSurfaceAccessTest {
             assertEquals(200, statusOf(get("/api/users/me"), student));
             assertEquals(401, statusOf(get("/api/users/me"), null));
         }
+
+        @Test
+        void onlyAdminReadsTheUsageSummary() throws Exception {
+            var usage = new Endpoint("GET /api/usage-summary", () -> get("/api/usage-summary"), false);
+            assertRefusedBySecurity(401, usage, null, "anonymous");
+            assertRefusedBySecurity(403, usage, student, "USER");
+            assertRefusedBySecurity(403, usage, editor, "EDITOR");
+            assertEquals(200, statusOf(usage.request().get(), admin));
+        }
     }
 
     @Nested
