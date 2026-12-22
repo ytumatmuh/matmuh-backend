@@ -2,10 +2,9 @@ package com.matmuh.matmuhsite.core.security.oauth2;
 
 import com.matmuh.matmuhsite.business.abstracts.RefreshTokenService;
 import com.matmuh.matmuhsite.business.abstracts.UserService;
-import com.matmuh.matmuhsite.core.dtos.user.response.UserDto;
+import com.matmuh.matmuhsite.core.dtos.auth.response.AuthLoginResponseDto;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.AuthCookieFactory;
-import com.matmuh.matmuhsite.core.properties.FrontendProperties;
 import com.matmuh.matmuhsite.core.security.JwtService;
 import com.matmuh.matmuhsite.entities.AuthProvider;
 import com.matmuh.matmuhsite.entities.Role;
@@ -28,8 +27,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import com.matmuh.matmuhsite.core.helpers.LogMasks;
@@ -49,19 +47,24 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     @org.springframework.beans.factory.annotation.Value("${app.oauth2.allowed-tenant-id}")
     private String allowedTenantId;
 
-    private final FrontendProperties frontendProperties;
+    private final LoginReturnAddress returnAddress;
+
+    private String graphDepartmentUrl = "https://graph.microsoft.com/v1.0/me?$select=department";
+
+    // Graph yanıt vermezse giriş isteği thread'i süresiz tutar; süre aşımı öteki Graph hataları gibi "ulaşılamadı" sayılır.
+    private Duration graphTimeout = Duration.ofSeconds(10);
 
     private Logger logger = LoggerFactory.getLogger(OAuth2LoginSuccessHandler.class);
 
     public OAuth2LoginSuccessHandler(JwtService jwtService, UserService userService, OAuth2AuthorizedClientService authorizedClientService, RefreshTokenService refreshTokenService,
                                      AuthCookieFactory cookieFactory,
-                                     FrontendProperties frontendProperties) {
+                                     LoginReturnAddress returnAddress) {
         this.jwtService = jwtService;
         this.userService = userService;
         this.authorizedClientService = authorizedClientService;
         this.refreshTokenService = refreshTokenService;
         this.cookieFactory = cookieFactory;
-        this.frontendProperties = frontendProperties;
+        this.returnAddress = returnAddress;
     }
 
     @Override
@@ -82,27 +85,54 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
         if (!allowedTenantId.equals(tenantId)) {
             logger.warn("Hatalı organizasyon girişi: tid={}", tenantId);
-            redirectWithError(request, response, "tenant");
+            redirectWithError(request, response, LoginErrorCodes.TENANT);
             return;
         }
         if (email == null || !email.endsWith("@std.yildiz.edu.tr")) {
             logger.warn("Öğrenci olmayan e-posta ile giriş denemesi: {}", LogMasks.email(email));
-            redirectWithError(request, response, "email");
+            redirectWithError(request, response, LoginErrorCodes.EMAIL);
             return;
         }
 
 
-        String rawDepartment = fetchDepartmentFromGraph(authentication);
+        String rawDepartment;
+        try {
+            rawDepartment = fetchDepartmentFromGraph(authentication);
+        } catch (RuntimeException e) {
+            logger.warn("Graph API'den bölüm alınamadı: {}", LoginErrorCodes.describe(e));
+            redirectWithError(request, response, LoginErrorCodes.ofMicrosoftFailure(e));
+            return;
+        }
         String department = normalizeDepartment(rawDepartment);
 
         logger.debug("Raw department from graph: {}, Normalized department: {}", rawDepartment, department);
 
         if (department == null){
             logger.warn("Yetkisiz bölüm girişi saptandı: {}", rawDepartment);
-            redirectWithError(request, response, "department");
+            redirectWithError(request, response, LoginErrorCodes.DEPARTMENT);
             return;
         }
 
+        AuthLoginResponseDto tokens;
+        try {
+            tokens = refreshTokenService.issueTokens(findOrCreateAccount(email, name, department, providerId));
+        } catch (RuntimeException e) {
+            logger.error("Microsoft girişi hesap adımında düştü: {}", LoginErrorCodes.describe(e));
+            redirectWithError(request, response, LoginErrorCodes.FAILED);
+            return;
+        }
+
+        response.addHeader("Set-Cookie", cookieFactory.access(tokens.getToken(), jwtService.getTokenValiditySeconds()));
+        response.addHeader("Set-Cookie", cookieFactory.refresh(tokens.getRefreshToken()));
+
+        String target = returnAddress.resolve(request);
+        endSession(request);
+
+        logger.info("Oturum çerezleri set edildi, frontend'e yönlendiriliyor.");
+        getRedirectStrategy().sendRedirect(request, response, target);
+    }
+
+    private User findOrCreateAccount(String email, String name, String department, String providerId) {
         String firstName = name;
         String lastName = "";
 
@@ -113,11 +143,11 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         }
 
 
-        User account;
         try {
-            account = userService.getUserEntityByEmail(email);
+            User account = userService.getUserEntityByEmail(email);
             account.setDepartment(department);
             logger.info("Mevcut kullanıcı ile oturum açılıyor: {}", LogMasks.email(email));
+            return account;
 
         } catch (ResourceNotFoundException e) {
             logger.info("Yeni kullanıcı kaydediliyor: {}", LogMasks.email(email));
@@ -133,30 +163,8 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
                     .build();
 
             userService.createUserFromOauth2(newUser);
-            account = userService.getUserEntityByEmail(email);
+            return userService.getUserEntityByEmail(email);
         }
-
-        var tokens = refreshTokenService.issueTokens(account);
-
-        response.addHeader("Set-Cookie", cookieFactory.access(tokens.getToken(), jwtService.getTokenValiditySeconds()));
-        response.addHeader("Set-Cookie", cookieFactory.refresh(tokens.getRefreshToken()));
-
-        String target = resolveTarget(request);
-        endSession(request);
-
-        logger.info("Oturum çerezleri set edildi, frontend'e yönlendiriliyor.");
-        getRedirectStrategy().sendRedirect(request, response, target);
-    }
-
-    private String resolveTarget(HttpServletRequest request) {
-        var session = request.getSession(false);
-        if (session != null) {
-            var stored = session.getAttribute(FrontendCallbackCapturingResolver.SESSION_KEY);
-            if (stored instanceof String requested && frontendProperties.isAllowedCallback(requested)) {
-                return requested;
-            }
-        }
-        return frontendProperties.getCallbackUrl();
     }
 
     private void endSession(HttpServletRequest request) {
@@ -169,12 +177,9 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
     private void redirectWithError(HttpServletRequest request, HttpServletResponse response, String code)
             throws IOException {
-        var target = resolveTarget(request);
+        var target = returnAddress.resolveWithError(request, code);
         endSession(request);
-
-        var separator = target.contains("?") ? "&" : "?";
-        getRedirectStrategy().sendRedirect(request, response,
-                target + separator + "error=" + URLEncoder.encode(code, StandardCharsets.UTF_8));
+        getRedirectStrategy().sendRedirect(request, response, target);
     }
 
     private String normalizeDepartment(String rawDepartment){
@@ -190,35 +195,37 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     }
 
     private String fetchDepartmentFromGraph(Authentication authentication) {
-        try {
-            OAuth2AuthenticationToken oauthToken = (OAuth2AuthenticationToken) authentication;
-            OAuth2AuthorizedClient client = authorizedClientService.loadAuthorizedClient(
-                    oauthToken.getAuthorizedClientRegistrationId(),
-                    oauthToken.getName()
-            );
+        OAuth2AuthenticationToken oauthToken = (OAuth2AuthenticationToken) authentication;
+        OAuth2AuthorizedClient client = authorizedClientService.loadAuthorizedClient(
+                oauthToken.getAuthorizedClientRegistrationId(),
+                oauthToken.getName()
+        );
 
-            String accessToken = client.getAccessToken().getTokenValue();
+        String accessToken = client.getAccessToken().getTokenValue();
 
-            // İstek fabrikası açıkça yazılı: varsayılanı JDK HttpClient, bağlantı ve proxy davranışı farklı.
-            Map<?, ?> profile = RestClient.builder()
-                    .requestFactory(new SimpleClientHttpRequestFactory())
-                    .build()
-                    .get()
-                    .uri("https://graph.microsoft.com/v1.0/me?$select=department")
-                    .headers(headers -> headers.setBearerAuth(accessToken))
-                    .accept(MediaType.APPLICATION_JSON)
-                    .retrieve()
-                    .body(Map.class);
+        // İstek fabrikası açıkça yazılı: varsayılanı JDK HttpClient, bağlantı ve proxy davranışı farklı.
+        Map<?, ?> profile = RestClient.builder()
+                .requestFactory(graphRequestFactory())
+                .build()
+                .get()
+                .uri(graphDepartmentUrl)
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(Map.class);
 
-            if (profile != null) {
-                logger.debug("Graph API response received");
-                return (String) profile.get("department");
-            }
-        } catch (Exception e) {
-            logger.warn("Graph API'den bölüm alınamadı: {}", e.getMessage());
+        if (profile == null) {
+            throw new IllegalStateException("Graph returned an empty body");
         }
-        return null;
+        logger.debug("Graph API response received");
+        return (String) profile.get("department");
     }
 
+    private SimpleClientHttpRequestFactory graphRequestFactory() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(graphTimeout);
+        factory.setReadTimeout(graphTimeout);
+        return factory;
+    }
 
 }
