@@ -1,11 +1,13 @@
 package com.matmuh.matmuhsite.business.concretes;
 
+import com.matmuh.matmuhsite.core.properties.UploadProperties;
 import com.matmuh.matmuhsite.core.security.JwtService;
 import com.matmuh.matmuhsite.core.utilities.preview.DocumentPreviewService;
 import com.matmuh.matmuhsite.core.utilities.storage.StorageService;
 import com.matmuh.matmuhsite.dataAccess.abstracts.UserDao;
 import com.matmuh.matmuhsite.entities.Role;
 import com.matmuh.matmuhsite.entities.User;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,15 +26,23 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -47,6 +57,7 @@ class LectureNoteUploadTest {
 
     private static final String FILE_KEY = "files/note.docx";
     private static final String PREVIEW_KEY = "files/note.pdf";
+    private static final int PARALLEL = 8;
 
     @Autowired
     WebApplicationContext context;
@@ -63,6 +74,12 @@ class LectureNoteUploadTest {
 
     @Autowired
     JwtService jwtService;
+
+    @Autowired
+    UploadProperties limits;
+
+    @Autowired
+    HikariDataSource pool;
 
     @MockitoBean
     StorageService storageService;
@@ -98,6 +115,10 @@ class LectureNoteUploadTest {
 
     @AfterEach
     void cleanUp() {
+        limits.setMaxPendingNotesPerUser(10);
+        limits.setMaxDailyNotesPerUser(100);
+        pool.setMaximumPoolSize(1);
+        pool.getHikariPoolMXBean().softEvictConnections();
         jdbc.update("DELETE FROM lecture_notes WHERE lecture_id = ?", lecture);
         jdbc.update("DELETE FROM media WHERE created_by_id = ?", uploader);
         jdbc.update("DELETE FROM lectures WHERE id = ?", lecture);
@@ -167,5 +188,53 @@ class LectureNoteUploadTest {
         assertEquals(true, response.getStatus() >= 400);
         verify(storageService).deleteFile(FILE_KEY);
         verify(storageService).deleteFile(PREVIEW_KEY);
+    }
+
+    @Test
+    void deletedNotesStillCountTowardsTheDailyLimit() throws Exception {
+        limits.setMaxDailyNotesPerUser(2);
+        assertEquals(201, upload("Bir").getStatus());
+        assertEquals(201, upload("İki").getStatus());
+        jdbc.update("UPDATE lecture_notes SET is_deleted = true WHERE lecture_id = ?", lecture);
+
+        var refused = upload("Üç");
+
+        assertEquals(400, refused.getStatus());
+        assertThat(refused.getContentAsString(StandardCharsets.UTF_8), containsString("24 saat içinde en fazla 2 not"));
+        verify(storageService, times(2)).uploadFile(any(), anyString(), any(), any());
+
+        jdbc.update("UPDATE lecture_notes SET created_at = created_at - interval '25 hours' WHERE lecture_id = ?", lecture);
+        assertEquals(201, upload("Ertesi gün").getStatus());
+    }
+
+    // Hepsi ilk kontrolü geçip dosyasını yükledikten sonra buluşur: yalnız biri kaydedilir, ötekilerin
+    // nesneleri silinir. Tek bağlantı işlemleri zaten sıraya dizerdi, havuz bu yüzden büyütülüyor.
+    @Test
+    void parallelUploadsCannotPassTheLimitTogether() throws Exception {
+        pool.setMaximumPoolSize(PARALLEL);
+        limits.setMaxPendingNotesPerUser(1);
+        var allUploaded = new CyclicBarrier(PARALLEL);
+        when(storageService.uploadFile(any(), anyString(), any(), any())).thenAnswer(call -> {
+            allUploaded.await(20, TimeUnit.SECONDS);
+            return FILE_KEY;
+        });
+
+        var threads = Executors.newFixedThreadPool(PARALLEL);
+        try {
+            var uploads = IntStream.range(0, PARALLEL)
+                    .mapToObj(i -> threads.submit(() -> upload("Not " + i).getStatus()))
+                    .toList();
+            var statuses = new ArrayList<Integer>();
+            for (var upload : uploads) {
+                statuses.add(upload.get(60, TimeUnit.SECONDS));
+            }
+
+            assertEquals(1, Collections.frequency(statuses, 201), statuses.toString());
+            assertEquals(PARALLEL - 1, Collections.frequency(statuses, 400), statuses.toString());
+        } finally {
+            threads.shutdownNow();
+        }
+        assertEquals(1, notes());
+        verify(storageService, times(PARALLEL - 1)).deleteFile(FILE_KEY);
     }
 }

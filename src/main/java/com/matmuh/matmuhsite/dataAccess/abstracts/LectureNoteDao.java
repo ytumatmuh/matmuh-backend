@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +39,13 @@ public interface LectureNoteDao extends JpaRepository<LectureNote, UUID> {
                                            @Param("types") Collection<NoteType> types);
 
     long countByCreatedByIdAndStatus(UUID createdById, NoteReviewStatus status);
+
+    // @SQLRestriction silinen notları gizler; yükle-sil-yükle döngüsü de sayılsın diye native.
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM lecture_notes WHERE created_by_id = :userId AND created_at >= :since")
+    long countUploadsSince(@Param("userId") UUID userId, @Param("since") LocalDateTime since);
+
+    @Query(nativeQuery = true, value = "SELECT id FROM users WHERE id = :userId FOR NO KEY UPDATE")
+    UUID lockUploader(@Param("userId") UUID userId);
 
     @Query("SELECT n.id FROM LectureNote n WHERE n.file.fileUrl = :storageKey")
     Optional<UUID> findIdByFileKey(@Param("storageKey") String storageKey);

@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -83,13 +84,19 @@ public class LectureNoteManager implements LectureNoteService {
         logger.info("Creating lecture note for lecture ID: {}", lecture.getId());
 
         requestedOffering(lecture, lectureNoteCreateRequestDto);
-        requirePendingQuota();
+        var uploaderId = securityService.getAuthenticatedUserFromContext().getId();
+        requireQuota(uploaderId);
 
         var storedFile = fileService.storeFile(file);
         var previewKey = previewFor(file);
 
         try {
-            return transaction.execute(status -> saveNote(lecture, lectureNoteCreateRequestDto, storedFile, previewKey));
+            return transaction.execute(status -> {
+                // Eşzamanlı yüklemelerin hepsi ilk kontrolü geçebilir: kota, yükleyen kilitliyken bir daha sorulur.
+                lectureNoteDao.lockUploader(uploaderId);
+                requireQuota(uploaderId);
+                return saveNote(lecture, lectureNoteCreateRequestDto, storedFile, previewKey);
+            });
         } catch (RuntimeException exception) {
             storageService.discard(storedFile.getFileUrl());
             storageService.discard(previewKey);
@@ -259,18 +266,19 @@ public class LectureNoteManager implements LectureNoteService {
         }
     }
 
-    private void requirePendingQuota() {
-        var limit = uploadProperties.getMaxPendingNotesPerUser();
-        if (limit <= 0) {
-            return;
+    private void requireQuota(UUID uploaderId) {
+        var pendingLimit = uploadProperties.getMaxPendingNotesPerUser();
+        if (pendingLimit > 0
+                && lectureNoteDao.countByCreatedByIdAndStatus(uploaderId, NoteReviewStatus.PENDING) >= pendingLimit) {
+            logger.warn("User {} reached the pending note limit ({})", uploaderId, pendingLimit);
+            throw new BusinessRuleException(LectureNoteMessages.PENDING_LIMIT_REACHED, pendingLimit);
         }
 
-        var user = securityService.getAuthenticatedUserFromContext();
-        var pending = lectureNoteDao.countByCreatedByIdAndStatus(user.getId(), NoteReviewStatus.PENDING);
-
-        if (pending >= limit) {
-            logger.warn("User {} reached the pending note limit ({})", user.getId(), limit);
-            throw new BusinessRuleException(LectureNoteMessages.PENDING_LIMIT_REACHED, limit);
+        var dailyLimit = uploadProperties.getMaxDailyNotesPerUser();
+        if (dailyLimit > 0
+                && lectureNoteDao.countUploadsSince(uploaderId, LocalDateTime.now().minusDays(1)) >= dailyLimit) {
+            logger.warn("User {} reached the daily note limit ({})", uploaderId, dailyLimit);
+            throw new BusinessRuleException(LectureNoteMessages.DAILY_LIMIT_REACHED, dailyLimit);
         }
     }
 
