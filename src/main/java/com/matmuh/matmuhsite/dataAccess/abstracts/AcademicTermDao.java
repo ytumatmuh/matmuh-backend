@@ -17,5 +17,5 @@ public interface AcademicTermDao extends JpaRepository<AcademicTerm, UUID> {
 
     List<AcademicTerm> findByStartDateLessThanEqualAndEndDateGreaterThanEqual(LocalDate to, LocalDate from);
 
-    List<AcademicTerm> findAllByOrderByStartDateDesc();
+    List<AcademicTerm> findAllByOrderByStartDateDescIdAsc();
 }

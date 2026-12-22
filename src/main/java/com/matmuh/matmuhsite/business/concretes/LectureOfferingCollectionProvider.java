@@ -16,6 +16,7 @@ import com.matmuh.matmuhsite.core.exceptions.MatmuhException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.InstructorNames;
 import com.matmuh.matmuhsite.core.helpers.MessageResolver;
+import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureOfferingDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
@@ -23,7 +24,6 @@ import com.matmuh.matmuhsite.entities.InstructionLanguage;
 import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.ScheduleSlot;
 import com.matmuh.matmuhsite.entities.Semester;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +41,9 @@ import java.util.UUID;
 
 @Service
 public class LectureOfferingCollectionProvider implements CmsCollectionProvider {
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "academicYear")
+            .and(Sort.by(Sort.Direction.ASC, "groupNumber"));
 
     private final LectureOfferingService lectureOfferingService;
     private final CalendarAdminService calendarAdminService;
@@ -79,8 +82,7 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
     @Override
     @Transactional(readOnly = true)
     public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
-        var sort = Sort.by(Sort.Direction.DESC, "academicYear").and(Sort.by(Sort.Direction.ASC, "groupNumber"));
-        var page = lectureOfferingDao.findAll(PageRequest.of(offset / Math.max(limit, 1), Math.max(limit, 1), sort));
+        var page = lectureOfferingDao.findAll(OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream().map(this::toItem).toList();
         return new CollectionListDto(items, page.getTotalElements(), offset, limit);

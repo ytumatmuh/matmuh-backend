@@ -184,7 +184,7 @@ class CmsCollectionProviderDeleteTest {
 
         var term = AcademicTerm.builder().id(UUID.randomUUID()).academicYear("2026-2027").semester(Semester.FALL)
                 .startDate(LocalDate.of(2026, 9, 21)).endDate(LocalDate.of(2027, 1, 16)).build();
-        when(dao.findAllByOrderByStartDateDesc()).thenReturn(List.of(term));
+        when(dao.findAllByOrderByStartDateDescIdAsc()).thenReturn(List.of(term));
 
         provider.delete("2026-2027-fall", 42);
 
@@ -197,7 +197,7 @@ class CmsCollectionProviderDeleteTest {
         var dao = mock(AcademicTermDao.class);
         var provider = new AcademicTermCollectionProvider(service, dao, MAPPER, validator());
 
-        when(dao.findAllByOrderByStartDateDesc()).thenReturn(List.of());
+        when(dao.findAllByOrderByStartDateDescIdAsc()).thenReturn(List.of());
 
         assertThrows(ResourceNotFoundException.class, () -> provider.delete("2026-2027-fall", 0));
         verify(service, never()).deleteTerm(any());
