@@ -154,8 +154,8 @@ class CmsCollectionProviderDeleteTest {
         var offering = LectureOffering.builder().id(UUID.randomUUID()).lecture(lecture)
                 .academicYear("2026-2027").semester(Semester.FALL).groupNumber(1).build();
         when(lectureDao.findByCodeIgnoreCase("mtm1501")).thenReturn(Optional.of(lecture));
-        when(offeringDao.findByLectureIdAndAcademicYearAndSemesterAndGroupNumber(
-                lecture.getId(), "2026-2027", Semester.FALL, 1)).thenReturn(Optional.of(offering));
+        when(offeringDao.findIdsByKey(lecture.getId(), "2026-2027", Semester.FALL, 1))
+                .thenReturn(List.of(offering.getId()));
 
         provider.delete("mtm1501-2026-2027-fall-1", 99);
 

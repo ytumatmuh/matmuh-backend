@@ -38,6 +38,23 @@ public interface LectureOfferingDao extends JpaRepository<LectureOffering, UUID>
             @Param("semester") Semester semester,
             @Param("groupNumber") int groupNumber);
 
+    // Elle açılmış kopyalar olabilir, bu yüzden liste: tek sonuç bekleyen sorgu kopyada hata verir.
+    @Query("""
+            SELECT o.id FROM LectureOffering o
+            WHERE fk(o.lecture) = :lectureId
+              AND o.academicYear = :academicYear
+              AND o.semester = :semester
+              AND o.groupNumber = :groupNumber
+            ORDER BY o.createdAt, o.id
+            """)
+    List<UUID> findIdsByKey(@Param("lectureId") UUID lectureId,
+                            @Param("academicYear") String academicYear,
+                            @Param("semester") Semester semester,
+                            @Param("groupNumber") int groupNumber);
+
+    // Eşzamanlı iki yazma da "bu dönem kaydı yok" görüp ikinciyi açabilir; dersin satırı onları sıraya koyar.
+    @Query(nativeQuery = true, value = "SELECT id FROM lectures WHERE id = :lectureId FOR NO KEY UPDATE")
+    UUID lockLecture(@Param("lectureId") UUID lectureId);
 
     // Native: Hibernate 7.2 fk()'yi SELECT'te çalıştıramıyor. Dönem enum değil metin döner.
     @Query(nativeQuery = true, value = """

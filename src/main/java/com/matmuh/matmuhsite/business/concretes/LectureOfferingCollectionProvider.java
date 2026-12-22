@@ -5,6 +5,7 @@ import com.matmuh.matmuhsite.business.abstracts.CmsCollectionProvider;
 import com.matmuh.matmuhsite.business.abstracts.LectureOfferingService;
 import com.matmuh.matmuhsite.business.constants.CmsMessages;
 import com.matmuh.matmuhsite.business.constants.LectureOfferingCollectionSchema;
+import com.matmuh.matmuhsite.business.constants.LectureOfferingMessages;
 import com.matmuh.matmuhsite.core.dtos.calendar.request.SaveScheduleSlotRequestDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionItemDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
@@ -13,6 +14,7 @@ import com.matmuh.matmuhsite.core.dtos.lectureOfferings.request.UpdateLectureOff
 import com.matmuh.matmuhsite.core.dtos.lectureOfferings.response.ExamWeightDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.MatmuhException;
+import com.matmuh.matmuhsite.core.exceptions.ResourceAlreadyExistsException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.InstructorNames;
 import com.matmuh.matmuhsite.core.helpers.MessageResolver;
@@ -36,7 +38,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -147,13 +148,21 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
     @Override
     @Transactional
     public void delete(String slug, Integer version) {
-        lectureOfferingService.deleteOffering(requireBySlug(slug).getId());
+        var ids = findIdsBySlug(slug);
+        if (ids.isEmpty()) {
+            throw notFound(slug);
+        }
+        // Silme ders saatlerini ve kayıtları kalıcı götürür; kopyalardan biri tahminle seçilmez.
+        if (ids.size() > 1) {
+            throw new ResourceAlreadyExistsException(LectureOfferingMessages.OFFERING_SLUG_AMBIGUOUS, ids.size());
+        }
+        lectureOfferingService.deleteOffering(ids.get(0));
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean existsBySlug(String slug) {
-        return findBySlug(slug).isPresent();
+        return !findIdsBySlug(slug).isEmpty();
     }
 
     @Override
@@ -242,19 +251,25 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
     }
 
     private LectureOffering requireBySlug(String slug) {
-        return findBySlug(slug).orElseThrow(() -> new ResourceNotFoundException(
-                CmsMessages.COLLECTION_ITEM_NOT_FOUND + LectureOfferingCollectionSchema.KEY + "/" + slug));
+        return findIdsBySlug(slug).stream().findFirst()
+                .flatMap(lectureOfferingDao::findWithDetailsById)
+                .orElseThrow(() -> notFound(slug));
     }
 
+    private ResourceNotFoundException notFound(String slug) {
+        return new ResourceNotFoundException(
+                CmsMessages.COLLECTION_ITEM_NOT_FOUND + LectureOfferingCollectionSchema.KEY + "/" + slug);
+    }
 
-    private Optional<LectureOffering> findBySlug(String slug) {
+    // Kopyalar aynı adresi paylaşır; okuma ve kaydetme hep en eskisini açar ki editör gördüğü kaydı düzeltsin.
+    private List<UUID> findIdsBySlug(String slug) {
         if (slug == null) {
-            return Optional.empty();
+            return List.of();
         }
 
         var parts = slug.split("-");
         if (parts.length < 5) {
-            return Optional.empty();
+            return List.of();
         }
 
         var groupNumber = parts[parts.length - 1];
@@ -263,13 +278,13 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
         var lectureCode = String.join("-", List.of(parts).subList(0, parts.length - 4));
 
         try {
-            return lectureDao.findByCodeIgnoreCase(lectureCode).flatMap(lecture ->
-                    lectureOfferingDao.findByLectureIdAndAcademicYearAndSemesterAndGroupNumber(
+            return lectureDao.findByCodeIgnoreCase(lectureCode).map(lecture ->
+                    lectureOfferingDao.findIdsByKey(
                             lecture.getId(), academicYear,
                             Semester.valueOf(semester.toUpperCase(Locale.ROOT)),
-                            Integer.parseInt(groupNumber)));
+                            Integer.parseInt(groupNumber))).orElse(List.of());
         } catch (RuntimeException exception) {
-            return Optional.empty();
+            return List.of();
         }
     }
 

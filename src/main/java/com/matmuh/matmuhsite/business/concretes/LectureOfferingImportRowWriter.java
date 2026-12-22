@@ -70,6 +70,7 @@ public class LectureOfferingImportRowWriter {
             }
         }
 
+        lectureOfferingDao.lockLecture(lecture.getId());
         var existing = lectureOfferingDao.findByLectureIdAndAcademicYearAndSemesterAndGroupNumber(
                 lecture.getId(), row.getAcademicYear(), row.getSemester(), row.getGroupNumber());
 
