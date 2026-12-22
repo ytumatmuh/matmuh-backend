@@ -12,6 +12,7 @@ public final class LoginErrorCodes {
     public static final String TENANT = "tenant";
     public static final String EMAIL = "email";
     public static final String DEPARTMENT = "department";
+    public static final String BLOCKED = "blocked";
     public static final String UNAVAILABLE = "unavailable";
     public static final String INCOMPLETE = "incomplete";
     public static final String FAILED = "failed";
