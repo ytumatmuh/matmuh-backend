@@ -71,6 +71,11 @@ public class RefreshTokenManager implements RefreshTokenService {
             throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_EXPIRED);
         }
 
+        if (!stored.getUser().isAccountNonLocked()) {
+            logger.info("Refresh refused for blocked user {}", stored.getUser().getId());
+            throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_INVALID);
+        }
+
         stored.setRevokedAt(now);
         refreshTokenDao.save(stored);
 

@@ -73,7 +73,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (username != null && !isAlreadyAuthenticatedByToken()) {
             UserDetails userDetails = userService.loadUserByUsername(username);
 
-            if (jwtService.validateToken(token, userDetails)) {
+            // Hata dönmez: engelli hesaptan kalan çerez herkese açık sayfaları bozmasın, istek anonim sürer.
+            if (!userDetails.isAccountNonLocked()) {
+                logger.debug("Engelli kullanıcının token'ı yok sayıldı: {}", LogMasks.email(username));
+            } else if (jwtService.validateToken(token, userDetails)) {
                 UsernamePasswordAuthenticationToken authToken =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

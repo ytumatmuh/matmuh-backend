@@ -3,6 +3,7 @@ package com.matmuh.matmuhsite.core.dtos.user.response;
 import com.matmuh.matmuhsite.entities.Role;
 import lombok.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +26,8 @@ public class UserDto {
     private String department;
 
     private Set<Role> authorities;
+
+    private Instant blockedAt;
 
 
 }
