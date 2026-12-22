@@ -52,7 +52,7 @@ public final class LectureOfferingCollectionSchema {
 
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.required(FIELD_LECTURE_CODE, FieldType.SHORT_TEXT, "Ders kodu")
-                    .asFilterable().asSearchable()
+                    .asFilterable()
                     .withHelp("Katalogdaki ders kodu, ör. MTM1501. Sayfa adresi bu koddan, yıldan, dönemden ve gruptan oluşur."),
             FieldDefinition.required(FIELD_ACADEMIC_YEAR, FieldType.SHORT_TEXT, "Akademik yıl")
                     .asFilterable()
@@ -73,7 +73,8 @@ public final class LectureOfferingCollectionSchema {
             FieldDefinition.readOnly("instructorName", FieldType.SHORT_TEXT, "Görünen eğitmen adı")
                     .asComputed()
                     .withHelp("Personel kaydı varsa oradan, yoksa yazdığınız addan gelir."),
-            FieldDefinition.select(FIELD_LANGUAGE, "Öğretim dili", ChoiceSource.ofValues("TURKISH", "ENGLISH")),
+            FieldDefinition.select(FIELD_LANGUAGE, "Öğretim dili", ChoiceSource.ofValues("TURKISH", "ENGLISH"))
+                    .asFilterable(),
             FieldDefinition.of(FIELD_EXAM_WEIGHTS, FieldType.OBJECT_ARRAY, "Sınav ağırlıkları")
                     .withItemFields(EXAM_WEIGHT_FIELDS)
                     .withHelp("Bu hocanın bu dönemdeki değerlendirme yüzdeleri. Dersteki Bologna varsayılanından bağımsızdır."),

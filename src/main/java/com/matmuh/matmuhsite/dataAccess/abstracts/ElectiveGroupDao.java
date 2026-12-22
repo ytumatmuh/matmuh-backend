@@ -44,11 +44,14 @@ public interface ElectiveGroupDao extends JpaRepository<ElectiveGroup, UUID> {
               AND (CAST(:search AS String) IS NULL
                    OR LOWER(g.name) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(g.code) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
+              AND (CAST(:name AS String) IS NULL
+                   OR LOWER(g.name) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
             """)
     Page<UUID> searchIds(@Param("term") Integer term,
                          @Param("semester") Semester semester,
                          @Param("degreeLevel") DegreeLevel degreeLevel,
                          @Param("search") String search,
+                         @Param("name") String name,
                          Pageable pageable);
 
     @EntityGraph(attributePaths = "options")
@@ -56,7 +59,12 @@ public interface ElectiveGroupDao extends JpaRepository<ElectiveGroup, UUID> {
 
     default Page<ElectiveGroup> search(Integer term, Semester semester, DegreeLevel degreeLevel,
                                        String search, Pageable pageable) {
-        var ids = searchIds(term, semester, degreeLevel, search, pageable);
+        return search(term, semester, degreeLevel, search, null, pageable);
+    }
+
+    default Page<ElectiveGroup> search(Integer term, Semester semester, DegreeLevel degreeLevel,
+                                       String search, String name, Pageable pageable) {
+        var ids = searchIds(term, semester, degreeLevel, search, name, pageable);
         if (ids.isEmpty()) {
             return Page.empty(pageable);
         }

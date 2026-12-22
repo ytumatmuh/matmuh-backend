@@ -80,7 +80,7 @@ public class CmsCollectionController {
     @Operation(summary = "Listele",
             description = "Sayfalı, sıralı ve filtreli collection item listesi. "
                     + "sort=alan:asc|desc (slug, createdAt, updatedAt veya şemada sortable alanlar). "
-                    + "q=metin şemada searchable işaretli alanlarda (duyuru/haberde başlık ve özet) büyük-küçük harf duyarsız parça arama yapar. "
+                    + "q=metin şemada searchable işaretli alanlarda (duyuru/haberde başlık ve özet) büyük-küçük harf duyarsız parça arama yapar; tablo tabanlı koleksiyonlarda (ders, personel, seçmeli grup, açılan ders, dönem) 400 döner. "
                     + "archived=true arşivi listeler, sadece editör için.")
     @GetMapping("/{key}")
     public CollectionListDto list(@PathVariable String key,

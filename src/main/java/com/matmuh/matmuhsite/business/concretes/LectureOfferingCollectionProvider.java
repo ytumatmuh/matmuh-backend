@@ -16,6 +16,7 @@ import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.MatmuhException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceAlreadyExistsException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
+import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
 import com.matmuh.matmuhsite.core.helpers.InstructorNames;
 import com.matmuh.matmuhsite.core.helpers.MessageResolver;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
@@ -83,7 +84,14 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
     @Override
     @Transactional(readOnly = true)
     public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
-        var page = lectureOfferingDao.findAll(OffsetPageable.of(offset, limit, DEFAULT_SORT));
+        var page = lectureOfferingDao.filter(
+                CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_LECTURE_CODE),
+                CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_ACADEMIC_YEAR),
+                CollectionFilterParser.enumValue(filters, LectureOfferingCollectionSchema.FIELD_SEMESTER, Semester.class),
+                CollectionFilterParser.integer(filters, LectureOfferingCollectionSchema.FIELD_GROUP_NUMBER),
+                CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_STAFF_SLUG),
+                CollectionFilterParser.enumValue(filters, LectureOfferingCollectionSchema.FIELD_LANGUAGE, InstructionLanguage.class),
+                OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream().map(this::toItem).toList();
         return new CollectionListDto(items, page.getTotalElements(), offset, limit);

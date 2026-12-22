@@ -21,6 +21,7 @@ public final class StaffCollectionSchema {
 
     public static final String FIELD_FIRST_NAME = "firstName";
     public static final String FIELD_LAST_NAME = "lastName";
+    public static final String FIELD_ACADEMIC_TITLE = "academicTitle";
     public static final String FIELD_EMAIL = "email";
     public static final String FIELD_AVESIS_LINK = "avesisLink";
     public static final String FIELD_GROUPS = "groups";
@@ -59,7 +60,7 @@ public final class StaffCollectionSchema {
                     .withHelp("Yönetim kartlarında adın altında görünür, ör. Bölüm Başkanı."),
             FieldDefinition.of("roleEn", FieldType.SHORT_TEXT, "Görev / Rol (İngilizce)")
                     .withHelp("İngilizce sayfada adın altında görünür, ör. Head of Department. Boşsa Türkçesi gösterilir."),
-            FieldDefinition.of("academicTitle", FieldType.SHORT_TEXT, "Akademik Ünvan").asFilterable(),
+            FieldDefinition.of(FIELD_ACADEMIC_TITLE, FieldType.SHORT_TEXT, "Akademik Ünvan").asFilterable(),
             FieldDefinition.of(FIELD_EMAIL, FieldType.SHORT_TEXT, "E-posta").asFilterable(),
             FieldDefinition.of("phone", FieldType.SHORT_TEXT, "Telefon"),
             FieldDefinition.of("office", FieldType.SHORT_TEXT, "Ofis"),
