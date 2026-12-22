@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
@@ -29,6 +30,7 @@ import org.springframework.web.client.RestTemplate;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +52,11 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     private String allowedTenantId;
 
     private final FrontendProperties frontendProperties;
+
+    private String graphDepartmentUrl = "https://graph.microsoft.com/v1.0/me?$select=department";
+
+    // Graph yanıt vermezse giriş isteği thread'i süresiz tutar; süre aşımı öteki Graph hataları gibi ele alınır.
+    private Duration graphTimeout = Duration.ofSeconds(5);
 
     private Logger logger = LoggerFactory.getLogger(OAuth2LoginSuccessHandler.class);
 
@@ -199,13 +206,13 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
             String accessToken = client.getAccessToken().getTokenValue();
 
-            RestTemplate restTemplate = new RestTemplate();
+            RestTemplate restTemplate = new RestTemplate(graphRequestFactory());
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(accessToken);
             headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
             ResponseEntity<Map> response = restTemplate.exchange(
-                    "https://graph.microsoft.com/v1.0/me?$select=department",
+                    graphDepartmentUrl,
                     HttpMethod.GET,
                     new HttpEntity<>(headers),
                     Map.class
@@ -221,5 +228,11 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         return null;
     }
 
+    private SimpleClientHttpRequestFactory graphRequestFactory() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(graphTimeout);
+        factory.setReadTimeout(graphTimeout);
+        return factory;
+    }
 
 }
