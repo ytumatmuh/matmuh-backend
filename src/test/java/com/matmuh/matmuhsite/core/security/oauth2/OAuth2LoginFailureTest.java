@@ -42,8 +42,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Microsoft'un üç ucu (token, anahtar, Graph) yerel bir sunucudan.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.oauth2.allowed-tenant-id=school-tenant",
+        "app.oauth2.token-timeout=1s",
         "app.frontend.callback-url=https://site.test/auth/callback"})
 @ExtendWith(OutputCaptureExtension.class)
 class OAuth2LoginFailureTest {
@@ -68,6 +71,7 @@ class OAuth2LoginFailureTest {
     private static volatile Answer token;
     private static volatile Answer keys;
     private static volatile Answer graph;
+    private static volatile CountDownLatch release;
 
     @LocalServerPort
     int port;
@@ -129,8 +133,26 @@ class OAuth2LoginFailureTest {
         };
     }
 
+    private static Answer silence(boolean afterHeaders) {
+        return exchange -> {
+            if (afterHeaders) {
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, 1000);
+                exchange.getResponseBody().write('{');
+                exchange.getResponseBody().flush();
+            }
+            try {
+                release.await(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        };
+    }
+
     @BeforeEach
     void everythingAnswers() {
+        release = new CountDownLatch(1);
         keys = json(200, new JWKSet(SIGNING_KEY.toPublicJWK()).toString());
         graph = json(200, "{\"department\":\"052\"}");
         ReflectionTestUtils.setField(successHandler, "graphDepartmentUrl", microsoftUrl("/me"));
@@ -138,6 +160,7 @@ class OAuth2LoginFailureTest {
 
     @AfterEach
     void removeStudent() {
+        release.countDown();
         for (var table : new String[]{"refresh_tokens", "authorities"}) {
             jdbc.update("DELETE FROM " + table + " WHERE user_id IN (SELECT id FROM users WHERE email = ?)", email);
         }
@@ -225,6 +248,17 @@ class OAuth2LoginFailureTest {
         token = json(status, body);
 
         assertReturns(finish(start(START_PAGE)), START_PAGE + "&error=" + code);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void tokenEndpointThatNeverFinishesDoesNotHoldTheLogin(boolean afterHeaders) throws Exception {
+        token = silence(afterHeaders);
+        var login = start(START_PAGE);
+        var started = System.nanoTime();
+
+        assertReturns(finish(login), START_PAGE + "&error=unavailable");
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(20));
     }
 
     @Test
