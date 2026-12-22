@@ -20,8 +20,9 @@ public interface RefreshTokenDao extends JpaRepository<RefreshToken, UUID> {
     @Query("UPDATE RefreshToken t SET t.revokedAt = :now WHERE t.familyId = :familyId AND t.revokedAt IS NULL")
     int revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
 
+    // fk(): `ilişki.id` ile süzmek hedefi boş ya da silinmiş satırı düşürür (bkz. LectureNoteDao).
     @Modifying
-    @Query("UPDATE RefreshToken t SET t.revokedAt = :now WHERE t.user.id = :userId AND t.revokedAt IS NULL")
+    @Query("UPDATE RefreshToken t SET t.revokedAt = :now WHERE fk(t.user) = :userId AND t.revokedAt IS NULL")
     int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
 
     @Modifying

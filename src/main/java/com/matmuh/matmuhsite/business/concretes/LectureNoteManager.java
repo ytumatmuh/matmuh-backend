@@ -145,7 +145,7 @@ public class LectureNoteManager implements LectureNoteService {
     @Override
     public List<LectureNote> getLectureNotesByLecture(Lecture lecture, Collection<NoteType> types) {
         logger.debug("Getting lecture notes for lecture ID: {} types={}", lecture.getId(), types);
-        return lectureNoteDao.findVisibleByLecture(lecture, NoteReviewStatus.APPROVED, filtersByType(types), requestedTypes(types));
+        return lectureNoteDao.findVisibleByLecture(lecture.getId(), NoteReviewStatus.APPROVED, filtersByType(types), requestedTypes(types));
     }
 
     @Override

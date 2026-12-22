@@ -54,7 +54,8 @@ public interface ScheduleSlotDao extends JpaRepository<ScheduleSlot, UUID> {
                                        @Param("endTime") LocalTime endTime,
                                        @Param("excludedId") UUID excludedId);
 
+    // fk(): `ilişki.id` ile süzmek hedefi boş ya da silinmiş satırı düşürür (bkz. LectureNoteDao).
     @Modifying
-    @Query("DELETE FROM ScheduleSlot s WHERE s.lectureOffering.id IN :offeringIds")
+    @Query("DELETE FROM ScheduleSlot s WHERE fk(s.lectureOffering) IN :offeringIds")
     int deleteByLectureOfferingIdIn(@Param("offeringIds") Collection<UUID> offeringIds);
 }

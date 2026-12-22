@@ -16,21 +16,25 @@ import java.util.UUID;
 @Repository
 public interface EnrollmentDao extends JpaRepository<Enrollment, UUID> {
 
+    // fk(): `ilişki.id` ile süzmek hedefi boş ya da silinmiş satırı düşürür (bkz. LectureNoteDao).
     @EntityGraph(attributePaths = {"lectureOffering", "lectureOffering.lecture", "lectureOffering.staff"})
-    List<Enrollment> findByUserId(UUID userId);
+    @Query("SELECT e FROM Enrollment e WHERE fk(e.user) = :userId")
+    List<Enrollment> findByUserId(@Param("userId") UUID userId);
 
-    Optional<Enrollment> findByUserIdAndLectureOfferingId(UUID userId, UUID lectureOfferingId);
+    @Query("SELECT e FROM Enrollment e WHERE fk(e.user) = :userId AND fk(e.lectureOffering) = :lectureOfferingId")
+    Optional<Enrollment> findByUserIdAndLectureOfferingId(@Param("userId") UUID userId,
+                                                          @Param("lectureOfferingId") UUID lectureOfferingId);
 
 
     @Query("""
             SELECT COUNT(e) > 0 FROM Enrollment e
             JOIN e.lectureOffering o
-            WHERE e.user.id = :userId AND o.id = :lectureOfferingId
+            WHERE fk(e.user) = :userId AND o.id = :lectureOfferingId
             """)
     boolean existsByUserIdAndLectureOfferingId(@Param("userId") UUID userId,
                                                @Param("lectureOfferingId") UUID lectureOfferingId);
 
     @Modifying
-    @Query("DELETE FROM Enrollment e WHERE e.lectureOffering.id IN :offeringIds")
+    @Query("DELETE FROM Enrollment e WHERE fk(e.lectureOffering) IN :offeringIds")
     int deleteByLectureOfferingIdIn(@Param("offeringIds") Collection<UUID> offeringIds);
 }
