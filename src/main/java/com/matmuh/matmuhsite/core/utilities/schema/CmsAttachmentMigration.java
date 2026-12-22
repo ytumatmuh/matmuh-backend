@@ -65,8 +65,8 @@ public class CmsAttachmentMigration implements ApplicationRunner {
             """;
 
     private static final String BACKFILL_MEDIA = """
-            INSERT INTO media (id, media_type, file_name, file_type, file_url, file_size, preview_url, is_deleted, created_at)
-            SELECT gen_random_uuid(), 'FILE', name, mime, key, size, preview_key, false, now()
+            INSERT INTO media (id, media_type, file_name, file_type, file_url, file_size, preview_url, is_deleted, created_at, updated_at)
+            SELECT gen_random_uuid(), 'FILE', name, mime, key, size, preview_key, false, now(), now()
             FROM (
                 SELECT DISTINCT ON (key)
                     substring(f->>'url' FROM '/api/uploads/(.*)$')        AS key,
