@@ -53,7 +53,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     private String graphDepartmentUrl = "https://graph.microsoft.com/v1.0/me?$select=department";
 
     // Graph yanıt vermezse giriş isteği thread'i süresiz tutar; süre aşımı öteki Graph hataları gibi "ulaşılamadı" sayılır.
-    private Duration graphTimeout = Duration.ofSeconds(5);
+    private Duration graphTimeout = Duration.ofSeconds(10);
 
     private Logger logger = LoggerFactory.getLogger(OAuth2LoginSuccessHandler.class);
 
