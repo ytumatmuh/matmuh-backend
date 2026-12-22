@@ -16,7 +16,7 @@ public final class OffsetPageable implements Pageable {
     }
 
     public static OffsetPageable of(long offset, int limit, Sort sort) {
-        return new OffsetPageable(offset, limit, sort);
+        return new OffsetPageable(offset, limit, StableSort.of(sort));
     }
 
     @Override

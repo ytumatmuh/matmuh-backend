@@ -11,6 +11,7 @@ import com.matmuh.matmuhsite.core.dtos.lectureOfferings.request.CreateLectureOff
 import com.matmuh.matmuhsite.core.dtos.lectureOfferings.request.UpdateLectureOfferingRequestDto;
 import com.matmuh.matmuhsite.core.dtos.lectureOfferings.response.LectureOfferingDto;
 import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
+import com.matmuh.matmuhsite.core.exceptions.ResourceAlreadyExistsException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.OfferingDependents;
 import com.matmuh.matmuhsite.core.mappers.LectureOfferingMapper;
@@ -27,12 +28,15 @@ import com.matmuh.matmuhsite.entities.Semester;
 import com.matmuh.matmuhsite.entities.StaffGroup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -62,6 +66,11 @@ public class LectureOfferingManager implements LectureOfferingService {
 
         var lecture = lectureService.getLectureById(lectureId);
 
+        var groupNumber = request.getGroupNumber() == null ? 1 : request.getGroupNumber();
+        // Doğrulama yılın çevresindeki boşluğu kabul ediyor; kırpılmazsa aynı dönem başka bir anahtar sayılır.
+        var academicYear = request.getAcademicYear().trim();
+        requireFreeKey(lecture.getId(), lecture.getCode(), academicYear, request.getSemester(), groupNumber);
+
         LectureOffering lectureOffering = new LectureOffering();
         lectureOffering.setLecture(lectureService.getLectureReferenceById(lecture.getId()));
 
@@ -71,9 +80,9 @@ public class LectureOfferingManager implements LectureOfferingService {
             lectureOffering.setStaff(staffService.getStaffReferenceById(staff.getId()));
         }
         lectureOffering.setInstructorRawName(normalize(request.getInstructorRawName()));
-        lectureOffering.setAcademicYear(request.getAcademicYear());
+        lectureOffering.setAcademicYear(academicYear);
         lectureOffering.setSemester(request.getSemester());
-        lectureOffering.setGroupNumber(request.getGroupNumber() == null ? 1 : request.getGroupNumber());
+        lectureOffering.setGroupNumber(groupNumber);
         lectureOffering.setLanguage(request.getLanguage());
         lectureOffering.setExamWeights(toExamWeights(request.getExamWeights()));
 
@@ -89,6 +98,7 @@ public class LectureOfferingManager implements LectureOfferingService {
         logger.info("Updating lecture offering: {}", offeringId);
 
         LectureOffering offering = findOffering(offeringId);
+        requireFreeTargetKey(offering, request);
 
         if (request.getStaffId() != null) {
             var staff = staffService.getStaffById(request.getStaffId());
@@ -96,7 +106,7 @@ public class LectureOfferingManager implements LectureOfferingService {
             offering.setStaff(staffService.getStaffReferenceById(staff.getId()));
         }
         if (request.getAcademicYear() != null) {
-            offering.setAcademicYear(request.getAcademicYear());
+            offering.setAcademicYear(request.getAcademicYear().trim());
         }
         if (request.getSemester() != null) {
             offering.setSemester(request.getSemester());
@@ -300,6 +310,36 @@ public class LectureOfferingManager implements LectureOfferingService {
         if (groups != null && !groups.isEmpty() && groups.stream().noneMatch(StaffGroup::canTeach)) {
             throw new BusinessRuleException(StaffMessages.STAFF_CANNOT_TEACH);
         }
+    }
+
+    // Anahtarı değişmeyen kayıt hiç sorulmaz: elle açılmış iki kopyadan biri düzenlenip ayrılabilmeli.
+    private void requireFreeTargetKey(LectureOffering offering, UpdateLectureOfferingRequestDto request) {
+        var academicYear = request.getAcademicYear() == null ? offering.getAcademicYear()
+                : request.getAcademicYear().trim();
+        var semester = request.getSemester() == null ? offering.getSemester() : request.getSemester();
+        var groupNumber = request.getGroupNumber() == null ? offering.getGroupNumber() : request.getGroupNumber();
+
+        var unchanged = Objects.equals(academicYear, offering.getAcademicYear())
+                && semester == offering.getSemester()
+                && groupNumber == offering.getGroupNumber();
+        var lecture = offering.getLecture();
+        if (unchanged || lecture == null) {
+            return;
+        }
+        requireFreeKey(lecture.getId(), lecture.getCode(), academicYear, semester, groupNumber);
+    }
+
+    private void requireFreeKey(UUID lectureId, String lectureCode, String academicYear, Semester semester, int groupNumber) {
+        lectureOfferingDao.lockLecture(lectureId);
+        if (!lectureOfferingDao.findIdsByKey(lectureId, academicYear, semester, groupNumber).isEmpty()) {
+            throw new ResourceAlreadyExistsException(LectureOfferingMessages.OFFERING_EXISTS,
+                    lectureCode, academicYear, semesterLabel(semester), String.valueOf(groupNumber));
+        }
+    }
+
+    // Mesaj kaynağı bu türden argümanı istek dilinde çözer; editör FALL değil Güz okur.
+    private MessageSourceResolvable semesterLabel(Semester semester) {
+        return new DefaultMessageSourceResolvable(LectureOfferingMessages.SEMESTER_LABEL + semester.name());
     }
 
     private LectureOffering findOffering(UUID offeringId) {
