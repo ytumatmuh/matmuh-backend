@@ -5,6 +5,10 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         type:
           json_format_mapper: com.matmuh.matmuhsite.core.config.Jackson3JsonFormatMapper
+        # Spring'in varsayılanı bağlantıyı open-in-view oturumu kapanana, yani istek bitene kadar tutar;
+        # S3 ya da ofis dönüşümü bekleyen birkaç istek havuzu tüketiyordu.
+        connection:
+          handling_mode: DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION
       javax:
         persistence:
           validation:
@@ -140,10 +144,13 @@ upload:
   max-file-size-mb: ${UPLOAD_MAX_FILE_SIZE_MB:25}
   max-image-size-mb: ${UPLOAD_MAX_IMAGE_SIZE_MB:10}
   max-pending-notes-per-user: ${UPLOAD_MAX_PENDING_NOTES:10}
+  max-daily-notes-per-user: ${UPLOAD_MAX_DAILY_NOTES:100}
 
 preview:
   converter-url: ${PREVIEW_CONVERTER_URL:}
   timeout-seconds: ${PREVIEW_TIMEOUT_SECONDS:30}
+  max-concurrent: ${PREVIEW_MAX_CONCURRENT:2}
+  queue-seconds: ${PREVIEW_QUEUE_SECONDS:20}
 
 # The frontend route that marks cached collections stale after a write (inscribed/revalidate). Blank turns it off.
 revalidation:

@@ -10,6 +10,7 @@ public class CalendarMessages {
     public static final String SLOT_TIME_INVALID = "Bitiş saati başlangıçtan sonra olmalı.";
     public static final String EVENT_NOT_FOUND = "Takvim kaydı bulunamadı.";
     public static final String EVENT_RANGE_INVALID = "Bitiş zamanı başlangıçtan önce olamaz.";
+    public static final String QUERY_RANGE_TOO_LONG = "calendar.range.too.long";
     public static final String EXAM_NEEDS_OFFERING = "Sınav kaydı için ders açılışı ve sınav türü zorunlu.";
     public static final String OFFERING_NOT_FOUND = "Ders açılışı bulunamadı.";
     public static final String SAVED = "Kaydedildi.";

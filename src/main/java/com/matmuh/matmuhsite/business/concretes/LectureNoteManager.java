@@ -3,10 +3,10 @@ package com.matmuh.matmuhsite.business.concretes;
 import com.matmuh.matmuhsite.business.abstracts.FileService;
 import com.matmuh.matmuhsite.business.abstracts.LectureNoteService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
+import com.matmuh.matmuhsite.business.constants.FileMessages;
 import com.matmuh.matmuhsite.business.constants.LectureNoteMessages;
 import com.matmuh.matmuhsite.business.constants.LectureOfferingMessages;
 import com.matmuh.matmuhsite.core.dtos.common.PageDto;
-import com.matmuh.matmuhsite.core.dtos.file.response.FileDto;
 import org.springframework.data.domain.Pageable;
 import com.matmuh.matmuhsite.core.dtos.lectureNote.request.LectureNoteCreateRequestDto;
 import com.matmuh.matmuhsite.core.dtos.lectureNote.response.LectureNoteDto;
@@ -15,6 +15,7 @@ import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.exceptions.PermissionDeniedException;
 import com.matmuh.matmuhsite.core.properties.UploadProperties;
 import com.matmuh.matmuhsite.core.utilities.preview.DocumentPreviewService;
+import com.matmuh.matmuhsite.core.utilities.storage.StorageService;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.mappers.LectureNoteMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureNoteDao;
@@ -30,10 +31,13 @@ import com.matmuh.matmuhsite.entities.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -54,9 +58,15 @@ public class LectureNoteManager implements LectureNoteService {
 
     private final DocumentPreviewService documentPreviewService;
 
+    private final StorageService storageService;
+
+    private final TransactionTemplate transaction;
+
     public LectureNoteManager(LectureNoteDao lectureNoteDao, FileService fileService, LectureNoteMapper lectureNoteMapper, SecurityService securityService, LectureOfferingDao lectureOfferingDao,
                               UploadProperties uploadProperties,
-                              DocumentPreviewService documentPreviewService) {
+                              DocumentPreviewService documentPreviewService,
+                              StorageService storageService,
+                              PlatformTransactionManager transactionManager) {
         this.lectureNoteDao = lectureNoteDao;
         this.fileService = fileService;
         this.lectureNoteMapper = lectureNoteMapper;
@@ -64,34 +74,42 @@ public class LectureNoteManager implements LectureNoteService {
         this.lectureOfferingDao = lectureOfferingDao;
         this.uploadProperties = uploadProperties;
         this.documentPreviewService = documentPreviewService;
+        this.storageService = storageService;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
+    // İşlem yalnız satır yazılırken açık: S3 yüklemesi ve ofis dönüşümü saniyeler sürüyor, o sırada
+    // tutulan bağlantılar on eşzamanlı yüklemede bütün siteyi bekletiyordu.
     @Override
-    @Transactional
     public LectureNoteDto createLectureNote(Lecture lecture, LectureNoteCreateRequestDto lectureNoteCreateRequestDto, MultipartFile file) {
         logger.info("Creating lecture note for lecture ID: {}", lecture.getId());
 
-        LectureOffering offering = null;
-        if (lectureNoteCreateRequestDto.getLectureOfferingId() != null) {
-            offering = lectureOfferingDao.findById(lectureNoteCreateRequestDto.getLectureOfferingId())
-                    .orElseThrow(() -> new ResourceNotFoundException(LectureOfferingMessages.OFFERING_NOT_FOUND));
-            if (offering.getLecture() == null || !offering.getLecture().getId().equals(lecture.getId())) {
-                throw new BusinessRuleException(LectureOfferingMessages.OFFERING_NOT_BELONGS_TO_LECTURE);
-            }
-        }
+        requestedOffering(lecture, lectureNoteCreateRequestDto);
+        var uploaderId = securityService.getAuthenticatedUserFromContext().getId();
+        requireQuota(uploaderId);
 
-        requirePendingQuota();
-
-        FileDto fileDto = fileService.uploadFile(file);
+        var storedFile = fileService.storeFile(file);
         var previewKey = previewFor(file);
 
-        LectureNote lectureNote = lectureNoteMapper.toLectureNote(lectureNoteCreateRequestDto, null);
+        try {
+            return transaction.execute(status -> {
+                // Eşzamanlı yüklemelerin hepsi ilk kontrolü geçebilir: kota, yükleyen kilitliyken bir daha sorulur.
+                lectureNoteDao.lockUploader(uploaderId);
+                requireQuota(uploaderId);
+                return saveNote(lecture, lectureNoteCreateRequestDto, storedFile, previewKey);
+            });
+        } catch (RuntimeException exception) {
+            storageService.discard(storedFile.getFileUrl());
+            storageService.discard(previewKey);
+            throw exception;
+        }
+    }
 
-        File fileEntity = fileService.getReference(fileDto.getId());
-        lectureNote.setFile(fileEntity);
+    private LectureNoteDto saveNote(Lecture lecture, LectureNoteCreateRequestDto request, File storedFile, String previewKey) {
+        LectureNote lectureNote = lectureNoteMapper.toLectureNote(request, null);
+        lectureNote.setFile(storedFile);
         lectureNote.setLecture(lecture);
-        lectureNote.setLectureOffering(offering);
-
+        lectureNote.setLectureOffering(requestedOffering(lecture, request));
 
         if (lectureNote.getType() == null) {
             lectureNote.setType(NoteType.OTHER);
@@ -103,6 +121,19 @@ public class LectureNoteManager implements LectureNoteService {
         logger.info("Lecture note created with ID: {}", savedLectureNote.getId());
 
         return lectureNoteMapper.toLectureNoteDto(savedLectureNote);
+    }
+
+    private LectureOffering requestedOffering(Lecture lecture, LectureNoteCreateRequestDto request) {
+        if (request.getLectureOfferingId() == null) {
+            return null;
+        }
+
+        var offering = lectureOfferingDao.findById(request.getLectureOfferingId())
+                .orElseThrow(() -> new ResourceNotFoundException(LectureOfferingMessages.OFFERING_NOT_FOUND));
+        if (offering.getLecture() == null || !offering.getLecture().getId().equals(lecture.getId())) {
+            throw new BusinessRuleException(LectureOfferingMessages.OFFERING_NOT_BELONGS_TO_LECTURE);
+        }
+        return offering;
     }
 
     @Override
@@ -187,25 +218,30 @@ public class LectureNoteManager implements LectureNoteService {
     }
 
 
+    // Nota ait olmayan anahtar (CMS eki) buradan geçmez, erişimi güvenlik zincirinin kararı.
     @Override
     @Transactional
-    public void recordView(String storageKey) {
-        var noteId = lectureNoteDao.findIdByFileKey(storageKey).orElse(null);
-        if (noteId == null) {
+    public void openFile(String storageKey) {
+        var notes = lectureNoteDao.findOwnersOfFile(storageKey);
+        if (notes.isEmpty()) {
             return;
         }
 
-        var viewer = securityService.getAuthenticatedUserFromContext();
-        var uploaderId = lectureNoteDao.findById(noteId)
-                .map(LectureNote::getCreatedBy)
-                .map(User::getId)
-                .orElse(null);
+        var viewerId = securityService.getAuthenticatedUserFromContext().getId();
+        var admin = isAdmin();
+        var note = notes.stream()
+                .filter(owner -> admin || mayOpen(owner, viewerId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(FileMessages.FILE_NOT_FOUND_ERROR));
 
-        if (viewer.getId().equals(uploaderId)) {
-            return;
+        if (note.getOriginal() && !note.getDeleted() && !viewerId.equals(note.getUploaderId())) {
+            lectureNoteDao.incrementViewCount(note.getNoteId());
         }
+    }
 
-        lectureNoteDao.incrementViewCount(noteId);
+    private boolean mayOpen(LectureNoteDao.FileOwner note, UUID viewerId) {
+        return !note.getDeleted()
+                && (NoteReviewStatus.APPROVED.name().equals(note.getStatus()) || viewerId.equals(note.getUploaderId()));
     }
 
     @Override
@@ -236,18 +272,19 @@ public class LectureNoteManager implements LectureNoteService {
         }
     }
 
-    private void requirePendingQuota() {
-        var limit = uploadProperties.getMaxPendingNotesPerUser();
-        if (limit <= 0) {
-            return;
+    private void requireQuota(UUID uploaderId) {
+        var pendingLimit = uploadProperties.getMaxPendingNotesPerUser();
+        if (pendingLimit > 0
+                && lectureNoteDao.countByCreatedByIdAndStatus(uploaderId, NoteReviewStatus.PENDING) >= pendingLimit) {
+            logger.warn("User {} reached the pending note limit ({})", uploaderId, pendingLimit);
+            throw new BusinessRuleException(LectureNoteMessages.PENDING_LIMIT_REACHED, pendingLimit);
         }
 
-        var user = securityService.getAuthenticatedUserFromContext();
-        var pending = lectureNoteDao.countByCreatedByIdAndStatus(user.getId(), NoteReviewStatus.PENDING);
-
-        if (pending >= limit) {
-            logger.warn("User {} reached the pending note limit ({})", user.getId(), limit);
-            throw new BusinessRuleException(LectureNoteMessages.PENDING_LIMIT_REACHED, limit);
+        var dailyLimit = uploadProperties.getMaxDailyNotesPerUser();
+        if (dailyLimit > 0
+                && lectureNoteDao.countUploadsSince(uploaderId, LocalDateTime.now().minusDays(1)) >= dailyLimit) {
+            logger.warn("User {} reached the daily note limit ({})", uploaderId, dailyLimit);
+            throw new BusinessRuleException(LectureNoteMessages.DAILY_LIMIT_REACHED, dailyLimit);
         }
     }
 

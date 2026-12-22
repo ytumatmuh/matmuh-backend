@@ -921,8 +921,13 @@ public class CmsCollectionManager implements CmsCollectionService {
         // ?slugs= seçili kaydın adını gösterir: aramada çıkmasa da çözülmeli.
         // Karşılığı olmayan slug yanıttan düşer, çağıran onu "bulunamadı" çizer.
         if (slugs != null && !slugs.isEmpty()) {
-            var resolved = slugs.stream()
-                    .distinct()
+            var distinct = slugs.stream().distinct().toList();
+            // Uç anonime açık ve her slug ayrı sorgu demek.
+            if (distinct.size() > LOOKUP_MAX_LIMIT) {
+                throw new CmsValidationException(CmsMessages.TOO_MANY_SLUGS + LOOKUP_MAX_LIMIT);
+            }
+
+            var resolved = distinct.stream()
                     .filter(slug -> existsBySlug(def.key(), slug))
                     .map(slug -> getBySlug(def.key(), slug, null, locale))
                     .map(item -> new CollectionLookupDto.Item(item.getSlug(), labelOf(def, item)))

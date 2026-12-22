@@ -21,6 +21,8 @@ public class UploadProperties {
 
     private int maxPendingNotesPerUser = 10;
 
+    private int maxDailyNotesPerUser = 100;
+
     private Set<String> fileExtensions = new LinkedHashSet<>(List.of(
             "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx",
             "txt", "md", "zip", "rar", "7z", "png", "jpg", "jpeg", "webp"));

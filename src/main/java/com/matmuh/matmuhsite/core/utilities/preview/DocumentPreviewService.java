@@ -14,6 +14,8 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class DocumentPreviewService {
@@ -25,6 +27,7 @@ public class DocumentPreviewService {
     private final PreviewProperties previewProperties;
     private final StorageService storageService;
     private final RestClient restClient;
+    private final Semaphore conversions;
 
     public DocumentPreviewService(PreviewProperties previewProperties, StorageService storageService) {
         this.previewProperties = previewProperties;
@@ -32,6 +35,7 @@ public class DocumentPreviewService {
         this.restClient = RestClient.builder()
                 .requestFactory(requestFactory(previewProperties.getTimeoutSeconds()))
                 .build();
+        this.conversions = new Semaphore(Math.max(1, previewProperties.getMaxConcurrent()), true);
     }
 
 
@@ -46,15 +50,17 @@ public class DocumentPreviewService {
         }
 
         try {
-            var body = new LinkedMultiValueMap<String, Object>();
-            body.add("files", new NamedByteArrayResource(source, originalFileName));
+            if (!conversions.tryAcquire(previewProperties.getQueueSeconds(), TimeUnit.SECONDS)) {
+                logger.warn("Preview skipped for {}: converter stayed busy", originalFileName);
+                return null;
+            }
 
-            var pdf = restClient.post()
-                    .uri(previewProperties.getConverterUrl() + CONVERT_PATH)
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(body)
-                    .retrieve()
-                    .body(byte[].class);
+            byte[] pdf;
+            try {
+                pdf = convert(source, originalFileName);
+            } finally {
+                conversions.release();
+            }
 
             if (pdf == null || pdf.length == 0) {
                 logger.warn("Preview converter returned an empty document for {}", originalFileName);
@@ -65,10 +71,25 @@ public class DocumentPreviewService {
                     MediaType.APPLICATION_PDF_VALUE, folderType);
             logger.info("Preview generated for {} -> {}", originalFileName, key);
             return key;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return null;
         } catch (RuntimeException exception) {
             logger.warn("Preview conversion failed for {}: {}", originalFileName, exception.getMessage());
             return null;
         }
+    }
+
+    private byte[] convert(byte[] source, String originalFileName) {
+        var body = new LinkedMultiValueMap<String, Object>();
+        body.add("files", new NamedByteArrayResource(source, originalFileName));
+
+        return restClient.post()
+                .uri(previewProperties.getConverterUrl() + CONVERT_PATH)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(byte[].class);
     }
 
     private String previewFileName(String originalFileName) {

@@ -146,7 +146,6 @@ public class LectureManager implements LectureService {
     }
 
     @Override
-    @Transactional
     public LectureNoteDto addNoteToLecture(UUID lectureId, LectureNoteCreateRequestDto lectureNoteCreateRequestDto, MultipartFile file) {
         logger.info("Adding note to lecture with ID: {}", lectureId);
 

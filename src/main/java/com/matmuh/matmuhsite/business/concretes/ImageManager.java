@@ -4,6 +4,8 @@ import com.matmuh.matmuhsite.business.abstracts.ImageService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
 import com.matmuh.matmuhsite.business.constants.ImageMessages;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
+import com.matmuh.matmuhsite.core.helpers.ImageMetadataCleaner;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
 import com.matmuh.matmuhsite.core.utilities.storage.FolderType;
 import com.matmuh.matmuhsite.core.dtos.image.response.ImageDto;
@@ -18,9 +20,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.UUID;
 
@@ -53,18 +52,19 @@ public class ImageManager implements ImageService {
                 ImageMessages.IMAGE_EMPTY_ERROR, FileMessages.FILE_SIZE_LIMIT);
 
         try{
-            byte[] cleanImageBytes = removeMetadata(image);
+            byte[] cleanImageBytes = ImageMetadataCleaner.clean(image.getBytes())
+                    .orElseThrow(() -> new IOException("Image format is not recognized."));
 
             String imageKey = storageService.uploadFile(
                     cleanImageBytes,
                     image.getOriginalFilename(),
-                    image.getContentType(),
+                    ContentTypes.of(image.getOriginalFilename()),
                     FolderType.IMAGE);
 
 
             Image newImage = new Image();
             newImage.setFileName(image.getOriginalFilename());
-            newImage.setFileType(image.getContentType());
+            newImage.setFileType(ContentTypes.of(image.getOriginalFilename()));
             newImage.setFileUrl(imageKey);
             newImage.setFileSize((long) cleanImageBytes.length);
 
@@ -99,36 +99,4 @@ public class ImageManager implements ImageService {
         imageDao.deleteById(id);
         logger.info("Image with ID {} soft deleted by userID {}", id, user.getId());
     }
-
-
-    private byte[] removeMetadata(MultipartFile image) throws IOException {
-        BufferedImage originalImage = ImageIO.read(image.getInputStream());
-
-        if (originalImage == null){
-            throw new IOException("Image file is empty.");
-        }
-
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-
-        String formatName = getFileExtension(image.getOriginalFilename()).substring(1);
-
-
-        ImageIO.write(originalImage, formatName, outputStream);
-
-        return outputStream.toByteArray();
-
-    }
-
-    private String getFileExtension(String fileName) {
-
-        if (fileName == null || !fileName.contains(".")) {
-            throw new IllegalArgumentException("File has no extension: " + fileName);
-        }
-        return fileName.substring(fileName.lastIndexOf("."));
-
-
-    }
-
-
-
 }

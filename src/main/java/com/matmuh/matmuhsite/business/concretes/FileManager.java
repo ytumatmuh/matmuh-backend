@@ -4,10 +4,10 @@ import com.matmuh.matmuhsite.business.abstracts.FileService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
 import com.matmuh.matmuhsite.business.abstracts.UserService;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
 import com.matmuh.matmuhsite.business.constants.ImageMessages;
 import com.matmuh.matmuhsite.core.utilities.storage.FolderType;
-import com.matmuh.matmuhsite.core.dtos.file.response.FileDto;
 import com.matmuh.matmuhsite.core.dtos.image.response.ImageDto;
 import com.matmuh.matmuhsite.core.exceptions.*;
 import com.matmuh.matmuhsite.core.utilities.results.*;
@@ -24,7 +24,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.UUID;
@@ -51,50 +50,35 @@ public class FileManager implements FileService {
         this.uploadValidator = uploadValidator;
     }
 
+    // Satırı yazmaz: çağıran, yükleme bittikten sonra kendi kısa işleminde kaydeder.
     @Override
-    public FileDto uploadFile(MultipartFile file) {
+    public File storeFile(MultipartFile file) {
         logger.info("Uploading file: {}", file.getOriginalFilename());
 
         uploadValidator.validate(file, FolderType.FILE,
                 FileMessages.FILE_EMPTY_ERROR, FileMessages.FILE_SIZE_LIMIT);
 
+        var contentType = ContentTypes.of(file.getOriginalFilename());
+
         try {
             String fileKey = storageService.uploadFile(
                     file.getBytes(),
                     file.getOriginalFilename(),
-                    file.getContentType(),
+                    contentType,
                     FolderType.FILE
             );
 
             File newFile = new File();
             newFile.setFileName(file.getOriginalFilename());
-            newFile.setFileType(file.getContentType());
+            newFile.setFileType(contentType);
             newFile.setFileUrl(fileKey);
             newFile.setFileSize(file.getSize());
 
-            var savedFile = fileDao.save(newFile);
-            logger.info("File uploaded successfully: {}", savedFile.getFileName());
-
-            FileDto fileDto = new FileDto();
-            fileDto.setId(savedFile.getId());
-            fileDto.setFileName(savedFile.getFileName());
-            fileDto.setFileType(savedFile.getFileType());
-            fileDto.setFileUrl(savedFile.getFileUrl());
-            fileDto.setFileSize(savedFile.getFileSize());
-
-            return fileDto;
-
-
-
-        } catch (IOException e) {
-            logger.error("File upload failed (IO Error) fileName: {}, errorMessage: {}", file.getOriginalFilename(), e.getMessage());
-            throw new FileUploadException(FileMessages.FILE_UPLOAD_ERROR);
-        }catch (Exception e){
-            logger.error("File upload failed (General) fileName: {}, errorMessage: {}", file.getOriginalFilename(), e.getMessage());
+            return newFile;
+        } catch (Exception e) {
+            logger.error("File upload failed fileName: {}, errorMessage: {}", file.getOriginalFilename(), e.getMessage());
             throw new FileUploadException(FileMessages.FILE_UPLOAD_ERROR);
         }
-
-
     }
 
     @Override
@@ -124,12 +108,5 @@ public class FileManager implements FileService {
         fileDao.deleteById(fileId);
 
         logger.info("File with ID {} soft deleted by userID {}", fileId, user.getId());
-    }
-
-    @Override
-    public File getReference(UUID id) {
-        logger.debug("Getting reference for file with ID: {}", id);
-
-        return fileDao.getReferenceById(id);
     }
 }

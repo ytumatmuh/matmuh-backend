@@ -32,7 +32,7 @@ public interface LectureNoteService {
 
     LectureNoteDto getLectureNoteById(UUID lectureNoteId);
 
-    void recordView(String storageKey);
+    void openFile(String storageKey);
 
     void deleteLectureNote(UUID lectureNoteId);
 

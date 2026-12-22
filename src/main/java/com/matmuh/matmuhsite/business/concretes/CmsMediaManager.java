@@ -4,6 +4,8 @@ import com.matmuh.matmuhsite.business.abstracts.CmsMediaService;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
 import com.matmuh.matmuhsite.core.dtos.cms.response.UploadResponseDto;
 import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
+import com.matmuh.matmuhsite.core.helpers.ImageMetadataCleaner;
 import com.matmuh.matmuhsite.core.helpers.StorageUrlResolver;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
 import com.matmuh.matmuhsite.core.properties.StudentPortalProperties;
@@ -18,11 +20,11 @@ import com.matmuh.matmuhsite.entities.Media;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Optional;
 
 @Service
 public class CmsMediaManager implements CmsMediaService {
@@ -54,17 +56,22 @@ public class CmsMediaManager implements CmsMediaService {
     }
 
     @Override
-    @Transactional
     public UploadResponseDto upload(MultipartFile file, boolean publicAccess) {
         var folderType = folderTypeFor(file, publicAccess);
         uploadValidator.validate(file, folderType, FileMessages.FILE_EMPTY_ERROR, FileMessages.FILE_SIZE_LIMIT);
 
         try {
-            var bytes = file.getBytes();
-            var key = storageService.uploadFile(bytes, file.getOriginalFilename(), file.getContentType(), folderType);
+            var original = file.getBytes();
+            var cleaned = folderType == FolderType.IMAGE ? ImageMetadataCleaner.clean(original) : Optional.of(original);
+            var bytes = cleaned.orElse(original);
+            var key = storageService.uploadFile(bytes, file.getOriginalFilename(),
+                    ContentTypes.of(file.getOriginalFilename()), folderType);
             var previewKey = documentPreviewService.createPdfPreview(bytes, file.getOriginalFilename(), folderType);
 
-            record(file, key, previewKey, folderType);
+            record(file, bytes.length, key, previewKey, folderType);
+            if (cleaned.isEmpty()) {
+                logger.warn("CMS image stored as received, metadata could not be removed: {}", key);
+            }
             logger.info("CMS media uploaded: {} (preview: {})", key, previewKey != null);
 
             return UploadResponseDto.of(storageUrlResolver.urlFor(key), storageUrlResolver.urlFor(previewKey));
@@ -74,12 +81,12 @@ public class CmsMediaManager implements CmsMediaService {
     }
 
 
-    private void record(MultipartFile file, String key, String previewKey, FolderType folderType) {
+    private void record(MultipartFile file, long storedSize, String key, String previewKey, FolderType folderType) {
         Media media = folderType == FolderType.IMAGE ? new Image() : new File();
         media.setFileName(file.getOriginalFilename());
-        media.setFileType(file.getContentType());
+        media.setFileType(ContentTypes.of(file.getOriginalFilename()));
         media.setFileUrl(key);
-        media.setFileSize(file.getSize());
+        media.setFileSize(storedSize);
         media.setPreviewUrl(previewKey);
         if (media instanceof Image image) {
             imageDao.save(image);

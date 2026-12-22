@@ -1,10 +1,12 @@
 package com.matmuh.matmuhsite.business.concretes;
 
 import com.matmuh.matmuhsite.business.abstracts.CalendarService;
+import com.matmuh.matmuhsite.business.constants.CalendarMessages;
 import com.matmuh.matmuhsite.business.constants.EnrollmentMessages;
 import com.matmuh.matmuhsite.core.dtos.calendar.response.CalendarOccurrenceDto;
 import com.matmuh.matmuhsite.core.dtos.calendar.response.WeeklyScheduleDto;
 import com.matmuh.matmuhsite.core.dtos.calendar.response.WeeklySlotDto;
+import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.entities.Semester;
 import com.matmuh.matmuhsite.core.helpers.CalendarExpander;
@@ -35,6 +37,8 @@ public class CalendarManager implements CalendarService {
 
     private final Logger logger = LoggerFactory.getLogger(CalendarManager.class);
 
+    private static final long MAX_RANGE_DAYS = 366;
+
     private final AcademicTermDao academicTermDao;
     private final ScheduleSlotDao scheduleSlotDao;
     private final CalendarEventDao calendarEventDao;
@@ -53,6 +57,7 @@ public class CalendarManager implements CalendarService {
     @Override
     @Transactional(readOnly = true)
     public List<CalendarOccurrenceDto> getCalendar(LocalDate from, LocalDate to) {
+        requireBoundedRange(from, to);
         var terms = overlappingTerms(from, to);
         logger.debug("Building calendar {}..{} across {} term(s)", from, to, terms.size());
 
@@ -72,6 +77,7 @@ public class CalendarManager implements CalendarService {
     @Override
     @Transactional(readOnly = true)
     public List<CalendarOccurrenceDto> getMyCalendar(UUID userId, LocalDate from, LocalDate to) {
+        requireBoundedRange(from, to);
         var offeringIds = enrollmentDao.findByUserId(userId).stream()
                 .map(enrollment -> enrollment.getLectureOffering().getId())
                 .toList();
@@ -98,6 +104,13 @@ public class CalendarManager implements CalendarService {
                 .forEach(event -> occurrences.add(CalendarExpander.toOccurrence(event)));
 
         return CalendarExpander.sorted(CalendarExpander.withoutLecturesOnHolidays(occurrences));
+    }
+
+    // Haftalık saatler aralıktaki her güne ayrı kayıt olarak açılıyor; uç anonime de açık.
+    private void requireBoundedRange(LocalDate from, LocalDate to) {
+        if (ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
+            throw new BusinessRuleException(CalendarMessages.QUERY_RANGE_TOO_LONG, MAX_RANGE_DAYS);
+        }
     }
 
     private List<CalendarOccurrenceDto> generalEvents(LocalDate from, LocalDate to) {

@@ -12,10 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,14 +36,9 @@ public class RefreshTokenManager implements RefreshTokenService {
     @Value("${jwt.refresh-validity-days:30}")
     private long refreshValidityDays;
 
-    private final TransactionTemplate newTransaction;
-
-    public RefreshTokenManager(RefreshTokenDao refreshTokenDao, JwtService jwtService,
-                               PlatformTransactionManager transactionManager) {
+    public RefreshTokenManager(RefreshTokenDao refreshTokenDao, JwtService jwtService) {
         this.refreshTokenDao = refreshTokenDao;
         this.jwtService = jwtService;
-        this.newTransaction = new TransactionTemplate(transactionManager);
-        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Override
@@ -55,8 +47,9 @@ public class RefreshTokenManager implements RefreshTokenService {
         return issue(user, UUID.randomUUID());
     }
 
+    // Tekrar kullanımda ailenin iptali, fırlatılan hataya rağmen kalıcı olmalı.
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = InvalidCredentialsException.class)
     public AuthLoginResponseDto rotate(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_INVALID);
@@ -70,7 +63,7 @@ public class RefreshTokenManager implements RefreshTokenService {
         if (stored.getRevokedAt() != null) {
             logger.warn("Refresh token reuse detected for user {}, revoking family {}",
                     stored.getUser().getId(), stored.getFamilyId());
-            newTransaction.executeWithoutResult(status -> refreshTokenDao.revokeFamily(stored.getFamilyId(), now));
+            refreshTokenDao.revokeFamily(stored.getFamilyId(), now);
             throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_REUSED);
         }
 
