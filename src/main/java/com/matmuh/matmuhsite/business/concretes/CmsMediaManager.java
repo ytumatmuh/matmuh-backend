@@ -4,6 +4,7 @@ import com.matmuh.matmuhsite.business.abstracts.CmsMediaService;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
 import com.matmuh.matmuhsite.core.dtos.cms.response.UploadResponseDto;
 import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
 import com.matmuh.matmuhsite.core.helpers.ImageMetadataCleaner;
 import com.matmuh.matmuhsite.core.helpers.StorageUrlResolver;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
@@ -63,7 +64,8 @@ public class CmsMediaManager implements CmsMediaService {
             var original = file.getBytes();
             var cleaned = folderType == FolderType.IMAGE ? ImageMetadataCleaner.clean(original) : Optional.of(original);
             var bytes = cleaned.orElse(original);
-            var key = storageService.uploadFile(bytes, file.getOriginalFilename(), file.getContentType(), folderType);
+            var key = storageService.uploadFile(bytes, file.getOriginalFilename(),
+                    ContentTypes.of(file.getOriginalFilename()), folderType);
             var previewKey = documentPreviewService.createPdfPreview(bytes, file.getOriginalFilename(), folderType);
 
             record(file, bytes.length, key, previewKey, folderType);
@@ -82,7 +84,7 @@ public class CmsMediaManager implements CmsMediaService {
     private void record(MultipartFile file, long storedSize, String key, String previewKey, FolderType folderType) {
         Media media = folderType == FolderType.IMAGE ? new Image() : new File();
         media.setFileName(file.getOriginalFilename());
-        media.setFileType(file.getContentType());
+        media.setFileType(ContentTypes.of(file.getOriginalFilename()));
         media.setFileUrl(key);
         media.setFileSize(storedSize);
         media.setPreviewUrl(previewKey);

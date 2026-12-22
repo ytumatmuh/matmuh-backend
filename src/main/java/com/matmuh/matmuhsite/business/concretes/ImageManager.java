@@ -4,6 +4,7 @@ import com.matmuh.matmuhsite.business.abstracts.ImageService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
 import com.matmuh.matmuhsite.business.constants.ImageMessages;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
 import com.matmuh.matmuhsite.core.helpers.ImageMetadataCleaner;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
 import com.matmuh.matmuhsite.core.utilities.storage.FolderType;
@@ -57,13 +58,13 @@ public class ImageManager implements ImageService {
             String imageKey = storageService.uploadFile(
                     cleanImageBytes,
                     image.getOriginalFilename(),
-                    image.getContentType(),
+                    ContentTypes.of(image.getOriginalFilename()),
                     FolderType.IMAGE);
 
 
             Image newImage = new Image();
             newImage.setFileName(image.getOriginalFilename());
-            newImage.setFileType(image.getContentType());
+            newImage.setFileType(ContentTypes.of(image.getOriginalFilename()));
             newImage.setFileUrl(imageKey);
             newImage.setFileSize((long) cleanImageBytes.length);
 

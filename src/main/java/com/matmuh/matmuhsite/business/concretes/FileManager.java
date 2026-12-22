@@ -4,6 +4,7 @@ import com.matmuh.matmuhsite.business.abstracts.FileService;
 import com.matmuh.matmuhsite.business.abstracts.SecurityService;
 import com.matmuh.matmuhsite.business.abstracts.UserService;
 import com.matmuh.matmuhsite.business.constants.FileMessages;
+import com.matmuh.matmuhsite.core.helpers.ContentTypes;
 import com.matmuh.matmuhsite.core.helpers.UploadValidator;
 import com.matmuh.matmuhsite.business.constants.ImageMessages;
 import com.matmuh.matmuhsite.core.utilities.storage.FolderType;
@@ -57,17 +58,19 @@ public class FileManager implements FileService {
         uploadValidator.validate(file, FolderType.FILE,
                 FileMessages.FILE_EMPTY_ERROR, FileMessages.FILE_SIZE_LIMIT);
 
+        var contentType = ContentTypes.of(file.getOriginalFilename());
+
         try {
             String fileKey = storageService.uploadFile(
                     file.getBytes(),
                     file.getOriginalFilename(),
-                    file.getContentType(),
+                    contentType,
                     FolderType.FILE
             );
 
             File newFile = new File();
             newFile.setFileName(file.getOriginalFilename());
-            newFile.setFileType(file.getContentType());
+            newFile.setFileType(contentType);
             newFile.setFileUrl(fileKey);
             newFile.setFileSize(file.getSize());
 
