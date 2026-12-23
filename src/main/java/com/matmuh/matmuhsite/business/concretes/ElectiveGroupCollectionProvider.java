@@ -47,7 +47,7 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
         var code = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_CODE);
         var name = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_NAME);
         var page = electiveGroupDao.search(
@@ -56,6 +56,7 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
                 filterDegreeLevel(filters),
                 code == null ? name : code,
                 code == null ? null : name,
+                search,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream()

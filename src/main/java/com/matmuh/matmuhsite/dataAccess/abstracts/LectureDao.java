@@ -1,5 +1,6 @@
 package com.matmuh.matmuhsite.dataAccess.abstracts;
 
+import com.matmuh.matmuhsite.core.helpers.SearchText;
 import com.matmuh.matmuhsite.entities.DegreeLevel;
 import com.matmuh.matmuhsite.entities.InstructionLanguage;
 import com.matmuh.matmuhsite.entities.Lecture;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +67,7 @@ public interface LectureDao extends JpaRepository<Lecture, UUID> {
                    OR LOWER(l.nameEn) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(l.code) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(l.about) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
+              AND (:searched = false OR l.id IN :found)
             """)
     Page<Lecture> searchMatching(@Param("term") Integer term,
                                  @Param("semester") Semester semester,
@@ -74,16 +77,30 @@ public interface LectureDao extends JpaRepository<Lecture, UUID> {
                                  @Param("filterByLanguage") boolean filterByLanguage,
                                  @Param("languages") Collection<InstructionLanguage> languages,
                                  @Param("search") String search,
+                                 @Param("searched") boolean searched,
+                                 @Param("found") Collection<UUID> found,
                                  Pageable pageable);
+
+    @Query(nativeQuery = true, value = "SELECT l.id FROM lectures l WHERE l.is_deleted = false AND " + SearchText.FOLDED_START
+            + "l.code, l.name, l.name_en, l.slug"
+            + SearchText.MATCHES)
+    List<UUID> findIdsByWords(@Param("words") String words);
+
+    default Page<Lecture> search(Integer term, Semester semester, DegreeLevel degreeLevel, LectureType type,
+                                 LectureCategory category, Collection<InstructionLanguage> languages,
+                                 String search, Pageable pageable) {
+        return search(term, semester, degreeLevel, type, category, languages, search, null, pageable);
+    }
 
     // Dil süzgeci "verilenlerden herhangi biri"; hiç verilmezse dili boş dersler de düşmesin diye
     // bayrakla kapatılır, IN listesi hiçbir zaman boş bağlanmaz.
     default Page<Lecture> search(Integer term, Semester semester, DegreeLevel degreeLevel, LectureType type,
                                  LectureCategory category, Collection<InstructionLanguage> languages,
-                                 String search, Pageable pageable) {
+                                 String search, String words, Pageable pageable) {
+        var hits = SearchText.find(words, this::findIdsByWords);
         var filterByLanguage = languages != null && !languages.isEmpty();
         return searchMatching(term, semester, degreeLevel, type, category, filterByLanguage,
                 filterByLanguage ? EnumSet.copyOf(languages) : EnumSet.allOf(InstructionLanguage.class),
-                search, pageable);
+                search, hits.searched(), hits.ids(), pageable);
     }
 }

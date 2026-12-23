@@ -3,7 +3,6 @@ package com.matmuh.matmuhsite.business.constants;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionSchema;
 import com.matmuh.matmuhsite.core.dtos.cms.response.ChoiceSource;
 import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
-import com.matmuh.matmuhsite.entities.StaffGroup;
 import com.matmuh.matmuhsite.entities.cms.FieldType;
 
 import java.time.DayOfWeek;
@@ -26,9 +25,6 @@ public final class StaffCollectionSchema {
     public static final String FIELD_AVESIS_LINK = "avesisLink";
     public static final String FIELD_GROUPS = "groups";
     public static final String FIELD_OFFICE_HOURS = "officeHours";
-
-    private static final String[] GROUP_OPTIONS =
-            Arrays.stream(StaffGroup.values()).map(Enum::name).toArray(String[]::new);
 
     private static final String[] DAY_OPTIONS =
             Arrays.stream(DayOfWeek.values()).map(Enum::name).toArray(String[]::new);
@@ -53,9 +49,10 @@ public final class StaffCollectionSchema {
                     .asComputed()
                     .withHelp("Unvan, ad ve soyaddan oluşur."),
             FieldDefinition.required(FIELD_GROUPS, FieldType.STRING_ARRAY, "Kategori")
-                    .withSource(ChoiceSource.ofValues(GROUP_OPTIONS))
+                    .withSource(ListChoices.STAFF_GROUPS)
                     .asFilterable()
-                    .withHelp("Bir personel birden fazla kategoride yer alabilir; bölüm başkanı hem Yönetim hem Akademik Kadro altında listelenir."),
+                    .withHelp(ListChoices.help(ListChoices.STAFF_GROUPS,
+                            "Birden fazla yazabilirsiniz; bölüm başkanı hem Yönetim hem Akademik Kadro altında listelenir.")),
             FieldDefinition.of("role", FieldType.SHORT_TEXT, "Görev / Rol")
                     .withHelp("Yönetim kartlarında adın altında görünür, ör. Bölüm Başkanı."),
             FieldDefinition.of("roleEn", FieldType.SHORT_TEXT, "Görev / Rol (İngilizce)")

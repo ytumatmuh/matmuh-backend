@@ -42,9 +42,9 @@ class CmsCollectionManagerProviderLookupTest {
         var all = IntStream.range(0, 150).mapToObj(CmsCollectionManagerProviderLookupTest::staff).toList();
         var provider = mock(CmsCollectionProvider.class);
         when(provider.collectionKey()).thenReturn(StaffCollectionSchema.KEY);
-        when(provider.list(any(), any(), anyInt(), anyInt())).thenAnswer(invocation -> {
-            int offset = invocation.getArgument(2);
-            int limit = invocation.getArgument(3);
+        when(provider.list(any(), any(), any(), anyInt(), anyInt())).thenAnswer(invocation -> {
+            int offset = invocation.getArgument(3);
+            int limit = invocation.getArgument(4);
             var page = all.subList(Math.min(offset, all.size()), Math.min(offset + limit, all.size()));
             return new CollectionListDto(page, all.size(), offset, limit);
         });

@@ -53,7 +53,7 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
         var page = staffDao.filter(
                 filterText(filters, StaffCollectionSchema.FIELD_FIRST_NAME),
                 filterText(filters, StaffCollectionSchema.FIELD_LAST_NAME),
@@ -61,6 +61,7 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
                 filterText(filters, StaffCollectionSchema.FIELD_AVESIS_LINK),
                 filterGroup(filters),
                 filterText(filters, StaffCollectionSchema.FIELD_ACADEMIC_TITLE),
+                search,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
 

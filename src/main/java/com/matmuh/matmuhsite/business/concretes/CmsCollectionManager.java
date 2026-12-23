@@ -181,9 +181,6 @@ public class CmsCollectionManager implements CmsCollectionService {
         var resolvedLocale = localeResolver.resolveForRead(locale);
 
         var provider = providers.get(key);
-        if (provider != null && search != null && !search.isBlank()) {
-            throw new CmsValidationException(CmsMessages.PROVIDER_SEARCH_UNSUPPORTED + key);
-        }
 
         long total;
         List<CollectionItemDto> itemDtos;
@@ -193,7 +190,7 @@ public class CmsCollectionManager implements CmsCollectionService {
             if (showArchived) {
                 return new CollectionListDto(List.of(), 0, offset, limit);
             }
-            var result = provider.list(filterNode, resolvedLocale, offset, limit);
+            var result = provider.list(filterNode, resolvedLocale, search, offset, limit);
             total = result.getTotal();
             itemDtos = new ArrayList<>(result.getItems());
         } else {
@@ -961,8 +958,8 @@ public class CmsCollectionManager implements CmsCollectionService {
         return new CollectionLookupDto(items, total);
     }
 
-    // Sağlayıcıya metin araması iletilmiyor; ilk sayfayı bellekte süzmek 20. personelden
-    // sonrasını seçilemez yapıyordu. Sayfalar sonuna kadar taranır — seçici için ucuz.
+    // Seçici yalnız görünen ada bakar, listenin araması (q) başka alanlara da; ilk sayfayı
+    // bellekte süzmek 20. personelden sonrasını seçilemez yapıyordu. Sayfalar sonuna kadar taranır — seçici için ucuz.
     private CollectionLookupDto lookupAcrossProvider(CollectionRegistry.CollectionDefinition def,
                                                      String needle, String locale, int window) {
         var matches = new ArrayList<CollectionLookupDto.Item>();

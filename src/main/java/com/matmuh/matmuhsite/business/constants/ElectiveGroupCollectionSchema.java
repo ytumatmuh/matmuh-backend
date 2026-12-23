@@ -3,10 +3,8 @@ package com.matmuh.matmuhsite.business.constants;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionSchema;
 import com.matmuh.matmuhsite.core.dtos.cms.response.ChoiceSource;
 import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
-import com.matmuh.matmuhsite.entities.DegreeLevel;
 import com.matmuh.matmuhsite.entities.cms.FieldType;
 
-import java.util.Arrays;
 import java.util.List;
 
 public final class ElectiveGroupCollectionSchema {
@@ -24,9 +22,6 @@ public final class ElectiveGroupCollectionSchema {
     public static final String FIELD_SEMESTER = "semester";
     public static final String FIELD_DEGREE_LEVELS = "degreeLevels";
     public static final String FIELD_OPTION_LECTURE_IDS = "optionLectureIds";
-
-    private static final String[] DEGREE_LEVEL_OPTIONS =
-            Arrays.stream(DegreeLevel.values()).map(Enum::name).toArray(String[]::new);
 
     private static final List<FieldDefinition> OPTION_FIELDS = List.of(
             FieldDefinition.of("code", FieldType.SHORT_TEXT, "Ders kodu"),
@@ -51,9 +46,10 @@ public final class ElectiveGroupCollectionSchema {
             FieldDefinition.select(FIELD_SEMESTER, "Dönem", ChoiceSource.ofValues("FALL", "SPRING", "SUMMER"))
                     .asFilterable(),
             FieldDefinition.of(FIELD_DEGREE_LEVELS, FieldType.STRING_ARRAY, "Öğrenim düzeyi")
-                    .withSource(ChoiceSource.ofValues(DEGREE_LEVEL_OPTIONS))
+                    .withSource(ListChoices.DEGREE_LEVELS)
                     .asFilterable()
-                    .withHelp("Boş bırakılırsa seçenek derslerin düzeylerinden alınır."),
+                    .withHelp(ListChoices.help(ListChoices.DEGREE_LEVELS,
+                            "Birden fazla yazabilirsiniz. Boş bırakılırsa seçenek derslerin düzeylerinden alınır.")),
             FieldDefinition.of("weeklyHours", FieldType.NUMBER, "Haftalık saat"),
             FieldDefinition.of("localCredit", FieldType.NUMBER, "Yerel kredi"),
             FieldDefinition.of("ects", FieldType.NUMBER, "AKTS"),

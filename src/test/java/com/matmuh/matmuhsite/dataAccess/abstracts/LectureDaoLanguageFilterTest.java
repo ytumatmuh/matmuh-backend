@@ -25,7 +25,7 @@ class LectureDaoLanguageFilterTest {
         dao.search(null, null, null, null, null, List.of(InstructionLanguage.ENGLISH), null, Pageable.unpaged());
 
         verify(dao).searchMatching(isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(true), eq(EnumSet.of(InstructionLanguage.ENGLISH)), isNull(), any());
+                eq(true), eq(EnumSet.of(InstructionLanguage.ENGLISH)), isNull(), eq(false), any(), any());
     }
 
     @Test
@@ -34,7 +34,7 @@ class LectureDaoLanguageFilterTest {
                 List.of(InstructionLanguage.ENGLISH, InstructionLanguage.TURKISH), null, Pageable.unpaged());
 
         verify(dao).searchMatching(isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(true), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), any());
+                eq(true), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), eq(false), any(), any());
     }
 
     @Test
@@ -42,7 +42,7 @@ class LectureDaoLanguageFilterTest {
         dao.search(null, null, null, null, null, null, null, Pageable.unpaged());
 
         verify(dao).searchMatching(isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), any());
+                eq(false), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), eq(false), any(), any());
     }
 
     @Test
@@ -50,6 +50,6 @@ class LectureDaoLanguageFilterTest {
         dao.search(null, null, null, null, null, List.of(), null, Pageable.unpaged());
 
         verify(dao).searchMatching(isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), any());
+                eq(false), eq(EnumSet.allOf(InstructionLanguage.class)), isNull(), eq(false), any(), any());
     }
 }

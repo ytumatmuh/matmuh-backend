@@ -1,5 +1,6 @@
 package com.matmuh.matmuhsite.dataAccess.abstracts;
 
+import com.matmuh.matmuhsite.core.helpers.SearchText;
 import com.matmuh.matmuhsite.entities.DegreeLevel;
 import com.matmuh.matmuhsite.entities.ElectiveGroup;
 import com.matmuh.matmuhsite.entities.Semester;
@@ -46,25 +47,35 @@ public interface ElectiveGroupDao extends JpaRepository<ElectiveGroup, UUID> {
                    OR LOWER(g.code) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
               AND (CAST(:name AS String) IS NULL
                    OR LOWER(g.name) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
+              AND (:searched = false OR g.id IN :found)
             """)
     Page<UUID> searchIds(@Param("term") Integer term,
                          @Param("semester") Semester semester,
                          @Param("degreeLevel") DegreeLevel degreeLevel,
                          @Param("search") String search,
                          @Param("name") String name,
+                         @Param("searched") boolean searched,
+                         @Param("found") Collection<UUID> found,
                          Pageable pageable);
+
+    @Query(nativeQuery = true, value = "SELECT g.id FROM elective_groups g WHERE g.is_deleted = false AND " + SearchText.FOLDED_START
+            + "g.code, g.name, g.name_en, g.slug, (SELECT string_agg(l.code, ' ') FROM elective_group_options o "
+            + "JOIN lectures l ON l.id = o.lecture_id AND l.is_deleted = false WHERE o.elective_group_id = g.id)"
+            + SearchText.MATCHES)
+    List<UUID> findIdsByWords(@Param("words") String words);
 
     @EntityGraph(attributePaths = "options")
     List<ElectiveGroup> findByIdIn(Collection<UUID> ids);
 
     default Page<ElectiveGroup> search(Integer term, Semester semester, DegreeLevel degreeLevel,
                                        String search, Pageable pageable) {
-        return search(term, semester, degreeLevel, search, null, pageable);
+        return search(term, semester, degreeLevel, search, null, null, pageable);
     }
 
     default Page<ElectiveGroup> search(Integer term, Semester semester, DegreeLevel degreeLevel,
-                                       String search, String name, Pageable pageable) {
-        var ids = searchIds(term, semester, degreeLevel, search, name, pageable);
+                                       String search, String name, String words, Pageable pageable) {
+        var hits = SearchText.find(words, this::findIdsByWords);
+        var ids = searchIds(term, semester, degreeLevel, search, name, hits.searched(), hits.ids(), pageable);
         if (ids.isEmpty()) {
             return Page.empty(pageable);
         }
