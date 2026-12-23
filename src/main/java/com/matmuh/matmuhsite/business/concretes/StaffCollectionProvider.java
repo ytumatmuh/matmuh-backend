@@ -14,6 +14,7 @@ import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.StaffHistoryParser;
 import com.matmuh.matmuhsite.core.mappers.StaffMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
 import com.matmuh.matmuhsite.entities.Staff;
@@ -117,13 +118,20 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
     @Override
     @Transactional
     public void delete(String slug, Integer version) {
+        delete(slug, version, null);
+    }
+
+    @Override
+    @Transactional
+    public void delete(String slug, Integer version, String history) {
+        var choice = StaffHistoryParser.parse(history);
         var staff = requireBySlug(slug);
 
         if (version != null && version != staff.getVersion()) {
             throw new ConcurrencyConflictException(CmsMessages.VERSION_CONFLICT);
         }
 
-        staffService.deleteStaff(staff.getId());
+        staffService.deleteStaff(staff.getId(), choice);
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.Semester;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -58,6 +59,14 @@ public interface LectureOfferingDao extends JpaRepository<LectureOffering, UUID>
     // Eşzamanlı iki yazma da "bu dönem kaydı yok" görüp ikinciyi açabilir; dersin satırı onları sıraya koyar.
     @Query(nativeQuery = true, value = "SELECT id FROM lectures WHERE id = :lectureId FOR NO KEY UPDATE")
     UUID lockLecture(@Param("lectureId") UUID lectureId);
+
+    // Native: Hibernate 7.4 JPQL'deki `SET o.staff = null` için yanlış kolonu boşaltıyor (bkz. LectureNoteDao, HHH-21067).
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE lecture_offerings SET staff_id = NULL, instructor_raw_name = :instructorName
+            WHERE staff_id = :staffId AND is_deleted = false
+            """)
+    int replaceStaffWithName(@Param("staffId") UUID staffId, @Param("instructorName") String instructorName);
 
     // Native: Hibernate 7.2 fk()'yi SELECT'te çalıştıramıyor. Dönem enum değil metin döner.
     @Query(nativeQuery = true, value = """

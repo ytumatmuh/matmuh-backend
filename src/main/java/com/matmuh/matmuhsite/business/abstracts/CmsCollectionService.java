@@ -41,7 +41,7 @@ public interface CmsCollectionService {
 
     void saveNewDraft(String collectionKey, String userId, SaveNewDraftRequestDto request, String locale);
 
-    ArchiveResultDto archive(String collectionKey, String slug, Integer version, String updatedBy);
+    ArchiveResultDto archive(String collectionKey, String slug, Integer version, String history, String updatedBy);
 
     CollectionItemDto restore(String collectionKey, String slug, String updatedBy);
 

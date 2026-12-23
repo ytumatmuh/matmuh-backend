@@ -7,6 +7,7 @@ import com.matmuh.matmuhsite.core.dtos.staff.request.UpdateStaffRequestDto;
 import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.helpers.OfferingDependents;
 import com.matmuh.matmuhsite.core.mappers.StaffMapper;
+import com.matmuh.matmuhsite.dataAccess.abstracts.LectureOfferingDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
 import com.matmuh.matmuhsite.entities.OfficeHour;
 import com.matmuh.matmuhsite.entities.Staff;
@@ -45,7 +46,8 @@ class StaffManagerOfficeHoursTest {
             }
             return staff;
         });
-        staffManager = new StaffManager(staffDao, Mappers.getMapper(StaffMapper.class), mock(OfferingDependents.class));
+        staffManager = new StaffManager(staffDao, Mappers.getMapper(StaffMapper.class), mock(OfferingDependents.class),
+                mock(LectureOfferingDao.class));
     }
 
     @Test

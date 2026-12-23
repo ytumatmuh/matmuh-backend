@@ -59,4 +59,9 @@ public interface StaffDao extends JpaRepository<Staff, UUID> {
     Optional<Staff> findBySlug(String slug);
 
     boolean existsBySlug(String slug);
+
+    // Silme ile dönem kaydına hoca atama bu satırda sıraya girer; yoksa kayıt silinmiş hocaya bağlı kalabilir.
+    // Kişi silinmişse boş döner.
+    @Query(nativeQuery = true, value = "SELECT id FROM staff WHERE id = :staffId AND is_deleted = false FOR NO KEY UPDATE")
+    UUID lockStaff(@Param("staffId") UUID staffId);
 }

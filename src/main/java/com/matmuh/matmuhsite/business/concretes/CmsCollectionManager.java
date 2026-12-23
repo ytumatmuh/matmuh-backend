@@ -5,6 +5,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import com.matmuh.matmuhsite.business.abstracts.CmsCollectionProvider;
 import com.matmuh.matmuhsite.business.abstracts.CmsCollectionService;
 import com.matmuh.matmuhsite.business.constants.CmsMessages;
+import com.matmuh.matmuhsite.business.constants.StaffMessages;
 import com.matmuh.matmuhsite.business.constants.CollectionRegistry;
 import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
 import com.matmuh.matmuhsite.core.helpers.CollectionSchemaValidator;
@@ -225,10 +226,13 @@ public class CmsCollectionManager implements CmsCollectionService {
 
     @Override
     @Transactional
-    public ArchiveResultDto archive(String collectionKey, String slug, Integer version, String updatedBy) {
+    public ArchiveResultDto archive(String collectionKey, String slug, Integer version, String history, String updatedBy) {
         var provider = providers.get(registry.resolve(collectionKey).key());
         if (provider != null) {
-            return deleteThroughProvider(provider, slug, version, updatedBy);
+            return deleteThroughProvider(provider, slug, version, history, updatedBy);
+        }
+        if (history != null) {
+            throw new CmsValidationException(StaffMessages.HISTORY_ONLY_FOR_STAFF);
         }
 
         var item = requireOwnItem(collectionKey, slug);
@@ -258,7 +262,7 @@ public class CmsCollectionManager implements CmsCollectionService {
     // çizdiği için aynı uç burada satırı gerçekten siler. Sürüm jsonb'deki kuralla aynı sebeple
     // zorunlu — sürümsüz DELETE başkasının okuduğundan başka bir kaydı düşürebilir.
     private ArchiveResultDto deleteThroughProvider(CmsCollectionProvider provider, String slug,
-                                                   Integer version, String deletedBy) {
+                                                   Integer version, String history, String deletedBy) {
         var key = provider.collectionKey();
         var normalizedSlug = SlugNormalizer.normalizeBlockPath(slug);
 
@@ -267,7 +271,7 @@ public class CmsCollectionManager implements CmsCollectionService {
         }
 
         logger.info("Deleting provider-backed collection item {}/{} by {}", key, normalizedSlug, LogMasks.principal(deletedBy));
-        provider.delete(normalizedSlug, version);
+        provider.delete(normalizedSlug, version, history);
 
         return new ArchiveResultDto(key, normalizedSlug, version);
     }

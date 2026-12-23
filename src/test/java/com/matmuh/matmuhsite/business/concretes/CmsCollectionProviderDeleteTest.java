@@ -21,6 +21,7 @@ import com.matmuh.matmuhsite.entities.Lecture;
 import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.Semester;
 import com.matmuh.matmuhsite.entities.Staff;
+import com.matmuh.matmuhsite.entities.StaffHistory;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -93,7 +94,7 @@ class CmsCollectionProviderDeleteTest {
 
         provider.delete("ayse-yilmaz", 2);
 
-        verify(service).deleteStaff(staff.getId());
+        verify(service).deleteStaff(staff.getId(), StaffHistory.KEEP);
     }
 
     @Test
@@ -109,7 +110,7 @@ class CmsCollectionProviderDeleteTest {
 
         assertThrows(ConcurrencyConflictException.class, () -> provider.delete("ayse-yilmaz", 7));
         assertThrows(ResourceNotFoundException.class, () -> provider.delete("yok", 1));
-        verify(service, never()).deleteStaff(any());
+        verify(service, never()).deleteStaff(any(), any());
     }
 
     @Test
