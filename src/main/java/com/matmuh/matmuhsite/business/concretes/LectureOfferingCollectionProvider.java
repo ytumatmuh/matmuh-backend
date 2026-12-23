@@ -83,7 +83,7 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
         var page = lectureOfferingDao.filter(
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_LECTURE_CODE),
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_ACADEMIC_YEAR),
@@ -91,6 +91,7 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
                 CollectionFilterParser.integer(filters, LectureOfferingCollectionSchema.FIELD_GROUP_NUMBER),
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_STAFF_SLUG),
                 CollectionFilterParser.enumValue(filters, LectureOfferingCollectionSchema.FIELD_LANGUAGE, InstructionLanguage.class),
+                search,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream().map(this::toItem).toList();

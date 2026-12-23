@@ -56,10 +56,11 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
         var page = academicTermDao.filter(
                 CollectionFilterParser.text(filters, AcademicTermCollectionSchema.FIELD_ACADEMIC_YEAR),
                 CollectionFilterParser.enumValue(filters, AcademicTermCollectionSchema.FIELD_SEMESTER, Semester.class),
+                search,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream().map(this::toItem).toList();

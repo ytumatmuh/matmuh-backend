@@ -61,7 +61,7 @@ public class LectureCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
         var page = lectureDao.search(
                 filterTerm(filters),
                 filterSemester(filters),
@@ -72,6 +72,7 @@ public class LectureCollectionProvider implements CmsCollectionProvider {
                         LectureMessages.LECTURE_CATEGORY_INVALID),
                 filterLanguages(filters),
                 filterCode(filters),
+                search,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var lectures = page.getContent();

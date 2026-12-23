@@ -1,5 +1,6 @@
 package com.matmuh.matmuhsite.dataAccess.abstracts;
 
+import com.matmuh.matmuhsite.core.helpers.SearchText;
 import com.matmuh.matmuhsite.entities.InstructionLanguage;
 import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.Semester;
@@ -102,13 +103,34 @@ public interface LectureOfferingDao extends JpaRepository<LectureOffering, UUID>
               AND (CAST(:staffSlug AS String) IS NULL OR fk(o.staff) IN (
                        SELECT s.id FROM Staff s WHERE s.slug = CAST(:staffSlug AS String)))
               AND (:language IS NULL OR o.language = :language)
+              AND (:searched = false OR o.id IN :found)
             """)
-    Page<LectureOffering> filter(@Param("lectureCode") String lectureCode,
+    Page<LectureOffering> filterMatching(@Param("lectureCode") String lectureCode,
                                  @Param("academicYear") String academicYear,
                                  @Param("semester") Semester semester,
                                  @Param("groupNumber") Integer groupNumber,
                                  @Param("staffSlug") String staffSlug,
                                  @Param("language") InstructionLanguage language,
+                                 @Param("searched") boolean searched,
+                                 @Param("found") Collection<UUID> found,
                                  Pageable pageable);
+
+    // Hoca adı ekrandaki gibi: bağlı personel varsa onun adı, yoksa ham ad (bkz. InstructorNames).
+    // concat_ws('-', …) kaydın adresidir (LectureOfferingCollectionProvider.slugOf).
+    @Query(nativeQuery = true, value = "SELECT o.id FROM lecture_offerings o "
+            + "LEFT JOIN lectures l ON l.id = o.lecture_id AND l.is_deleted = false "
+            + "LEFT JOIN staff s ON s.id = o.staff_id AND s.is_deleted = false WHERE o.is_deleted = false AND " + SearchText.FOLDED_START
+            + "l.name, CASE WHEN s.id IS NULL THEN o.instructor_raw_name ELSE concat_ws(' ', s.first_name, s.last_name) END, "
+            + "concat_ws('-', l.code, o.academic_year, o.semester, o.group_number), "
+            + "CASE o.semester WHEN 'FALL' THEN 'Güz' WHEN 'SPRING' THEN 'Bahar' WHEN 'SUMMER' THEN 'Yaz' END"
+            + SearchText.MATCHES)
+    List<UUID> findIdsByWords(@Param("words") String words);
+
+    default Page<LectureOffering> filter(String lectureCode, String academicYear, Semester semester, Integer groupNumber,
+                                         String staffSlug, InstructionLanguage language, String words, Pageable pageable) {
+        var hits = SearchText.find(words, this::findIdsByWords);
+        return filterMatching(lectureCode, academicYear, semester, groupNumber, staffSlug, language,
+                hits.searched(), hits.ids(), pageable);
+    }
 
 }

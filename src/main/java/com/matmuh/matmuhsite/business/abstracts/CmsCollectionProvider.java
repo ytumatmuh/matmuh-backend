@@ -10,7 +10,7 @@ public interface CmsCollectionProvider {
 
     String collectionKey();
 
-    CollectionListDto list(ObjectNode filters, String locale, int offset, int limit);
+    CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit);
 
     CollectionItemDto getBySlug(String slug, String locale);
 

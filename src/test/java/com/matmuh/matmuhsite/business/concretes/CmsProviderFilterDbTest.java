@@ -192,7 +192,7 @@ class CmsProviderFilterDbTest {
 
         assertFound("lecture-offerings?staffSlug=pfilt-a");
         assertFound("lecture-offerings?staffSlug=pfilt-b", B);
-        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, PageRequest.of(0, 1))
+        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, null, PageRequest.of(0, 1))
                 .getTotalElements());
     }
 
@@ -202,7 +202,7 @@ class CmsProviderFilterDbTest {
 
         assertFound("lecture-offerings?lectureCode=PFILT1501");
         assertFound("lecture-offerings?lectureCode=PFILT1502", C, D);
-        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, PageRequest.of(0, 1))
+        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, null, PageRequest.of(0, 1))
                 .getTotalElements());
     }
 
@@ -288,15 +288,107 @@ class CmsProviderFilterDbTest {
         assertProblem("lecture-offerings?" + field + "=x", "not filterable");
     }
 
+    // Panelin arama kutusu her zaman q yollar.
+    @ParameterizedTest
+    @CsvSource({"pfiltışık,2", "PFILTIŞIK,2", "pfiltisik,2", "PFILTISIK,2", "ayse,1", "AYŞE pfiltışık,1", "pfiltışık ayşe,1",
+            "prof pfilt,1", "pfilt-a@yildiz,1", "pfilt-b,1", "ayşe ali,0", "pfilt%,0", "pfilt_a,0", "pfilt\\,0", "%,0"})
+    void staffSearchMatchesEveryWord(String q, int expected) throws Exception {
+        assertEquals(expected, found("staff", q).size(), q);
+    }
+
     @Test
-    void textSearchIsRefusedInsteadOfIgnored() throws Exception {
+    void lecturesAreSearchedByCodeNamesAndAddress() throws Exception {
+        jdbc.update("UPDATE lectures SET name_en = 'Chaos Zzpf' WHERE code = 'PFILT1502'");
+
+        assertEquals(Set.of("pfilt1501", "pfilt1502"), found("lectures", "PFILT"));
+        assertEquals(Set.of("pfilt1502"), found("lectures", "IKI pfilt"));
+        assertEquals(Set.of("pfilt1502"), found("lectures", "chaos zzpf"));
+        assertEquals(Set.of("pfilt1501"), found("lectures", "pfilt1501 bir"));
+        assertEquals(Set.of(), found("lectures", "pfilt1501 iki"));
+    }
+
+    @Test
+    void electiveGroupsAreSearchedByNameCodeAndOptions() throws Exception {
+        jdbc.update("INSERT INTO elective_group_options (elective_group_id, lecture_id) "
+                + "SELECT g.id, l.id FROM elective_groups g, lectures l WHERE g.code = 'PFILT-S1' AND l.code LIKE 'PFILT%'");
+        try {
+            assertEquals(Set.of("pfilt-s1", "pfilt-s2"), found("elective-groups", "pfilt"));
+            assertEquals(Set.of("pfilt-s2"), found("elective-groups", "PFİLT sosyal"));
+            assertEquals(Set.of("pfilt-s1"), found("elective-groups", "pfilt1502 mesleki"));
+            assertEquals(1, json(list("elective-groups?q=pfilt1501&limit=1")).get("total").asInt());
+        } finally {
+            jdbc.update("DELETE FROM elective_group_options WHERE elective_group_id IN "
+                    + "(SELECT id FROM elective_groups WHERE code LIKE 'PFILT%')");
+        }
+    }
+
+    @Test
+    void offeringsAreSearchedByLectureInstructorYearTermAndAddress() throws Exception {
+        assertEquals(Set.of(A, B, C, D), found("lecture-offerings", "pfilt"));
+        assertEquals(Set.of(C, D), found("lecture-offerings", "iki PFILT"));
+        assertEquals(Set.of(A, D), found("lecture-offerings", "pfiltisik ayse"));
+        assertEquals(Set.of(C), found("lecture-offerings", "HOCA pfilt1502"));
+        assertEquals(Set.of(A), found("lecture-offerings", "pfilt 2091-2092 güz"));
+        assertEquals(Set.of(B), found("lecture-offerings", B));
+
+        jdbc.update("UPDATE staff SET is_deleted = true WHERE slug = 'pfilt-a'");
+        assertEquals(Set.of(), found("lecture-offerings", "pfiltisik ayse"));
+    }
+
+    @Test
+    void termsAreSearchedByYearAndTurkishName() throws Exception {
+        assertEquals(Set.of("2091-2092-fall"), found("academic-terms", "2091-2092 Güz"));
+        assertEquals(Set.of("2091-2092-fall"), found("academic-terms", "GUZ 2091-2092"));
+        assertEquals(Set.of("2091-2092-spring"), found("academic-terms", "2091 bahar"));
+        assertEquals(Set.of("2092-2093-fall"), found("academic-terms", "2092-2093-fall"));
+        assertEquals(Set.of(), found("academic-terms", "2091 yaz"));
+    }
+
+    @Test
+    void searchCombinesWithFiltersAndPaging() throws Exception {
+        IntStream.rangeClosed(3, 25).forEach(group ->
+                offering(first, "2091-2092", Semester.SPRING, group, null, InstructionLanguage.TURKISH));
+
+        var read = new ArrayList<String>();
+        for (var offset = 0; offset < 23; offset += 10) {
+            var page = json(list("lecture-offerings?q=hoca pfilt&semester=SPRING&sort=slug:asc&limit=10&offset=" + offset));
+            assertEquals(23, page.get("total").asInt());
+            read.addAll(slugs(page));
+        }
+        assertEquals(23, read.size());
+        assertEquals(23, new HashSet<>(read).size());
+
+        assertFound("staff?q=pfiltisik&academicTitle=Dr.", "pfilt-b");
+        assertFound("lectures?q=pfilt&semester=FALL", "pfilt1501");
+        assertFound("elective-groups?q=pfilt&term=6", "pfilt-s2");
+        assertFound("academic-terms?q=2091&semester=SPRING", "2091-2092-spring");
+        assertFound("staff?q=yokboylebiri&academicTitle=Dr.");
+        assertProblem("staff?q=yokboylebiri&groups=YOK", "groups");
+    }
+
+    @Test
+    void aBlankSearchListsEverything() throws Exception {
         for (var key : PROVIDERS) {
-            assertProblem(key + "?q=pfilt", "Text search");
-            assertProblem(key + "?q=pfilt&archived=true", "Text search");
-            assertEquals(200, list(key + "?q=").getStatus());
+            var all = json(list(key)).get("total").asInt();
+            assertTrue(all > 0, key);
+            assertEquals(all, json(list(key + "?q=")).get("total").asInt(), key);
+            assertEquals(all, json(list(key + "?q=   ")).get("total").asInt(), key);
+            assertEquals(0, json(list(key + "?q=pfilt&archived=true")).get("total").asInt(), key);
             assertEquals(200, list(key + "/lookup?q=pfilt").getStatus());
         }
         assertEquals(200, list("news?q=pfilt").getStatus());
+    }
+
+    // Veritabanında başka kayıt olabilir; toplam sayfayla tutmalı, karşılaştırma bu testin kayıtlarıyla.
+    private Set<String> found(String key, String q) throws Exception {
+        var response = mvc.perform(get("/api/cms/collections/" + key).param("q", q).param("limit", "100")
+                .header("Authorization", "Bearer " + token)).andReturn().getResponse();
+        assertEquals(200, response.getStatus(), response.getContentAsString(StandardCharsets.UTF_8));
+        var page = json(response);
+        assertEquals(page.get("items").size(), page.get("total").asInt(), q);
+        var own = new HashSet<>(slugs(page));
+        own.removeIf(slug -> !slug.startsWith("pfilt") && !slug.startsWith("2091-") && !slug.startsWith("2092-"));
+        return own;
     }
 
     private void assertProblem(String path, String expected) throws Exception {

@@ -54,14 +54,14 @@ class LectureCollectionProviderLanguagesTest {
                 Mappers.getMapper(LectureMapper.class),
                 MAPPER,
                 Validation.buildDefaultValidatorFactory().getValidator());
-        when(lectureDao.search(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(lectureDao.search(any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
     }
 
     @Test
     void listPassesASingleLanguageToTheDao() {
         provider.list(object("""
                 {"languages": ["ENGLISH"]}
-                """), null, 0, 20);
+                """), null, null, 0, 20);
 
         assertEquals(Set.of(InstructionLanguage.ENGLISH), searchedLanguages());
     }
@@ -70,7 +70,7 @@ class LectureCollectionProviderLanguagesTest {
     void listSplitsCommaSeparatedLanguagesIntoAnyOf() {
         provider.list(object("""
                 {"languages": ["english, TURKISH"]}
-                """), null, 0, 20);
+                """), null, null, 0, 20);
 
         assertEquals(Set.of(InstructionLanguage.ENGLISH, InstructionLanguage.TURKISH), searchedLanguages());
     }
@@ -79,7 +79,7 @@ class LectureCollectionProviderLanguagesTest {
     void listWithoutALanguageFilterPassesNull() {
         provider.list(object("""
                 {"term": 1}
-                """), null, 0, 20);
+                """), null, null, 0, 20);
 
         assertNull(searchedLanguages());
     }
@@ -88,7 +88,7 @@ class LectureCollectionProviderLanguagesTest {
     void listRejectsAnUnknownLanguage() {
         var ex = assertThrows(CmsValidationException.class, () -> provider.list(object("""
                 {"languages": ["FRENCH"]}
-                """), null, 0, 20));
+                """), null, null, 0, 20));
 
         assertEquals(List.of(LectureMessages.LANGUAGE_INVALID), ex.getErrors());
     }
@@ -146,7 +146,7 @@ class LectureCollectionProviderLanguagesTest {
     @SuppressWarnings("unchecked")
     private Collection<InstructionLanguage> searchedLanguages() {
         var captor = ArgumentCaptor.forClass(Collection.class);
-        verify(lectureDao).search(any(), any(), any(), any(), any(), captor.capture(), any(), any());
+        verify(lectureDao).search(any(), any(), any(), any(), any(), captor.capture(), any(), any(), any());
         return captor.getValue();
     }
 
