@@ -219,7 +219,9 @@ public class UserManager implements UserService {
 
         User user = requireUser(userId);
         if (SystemUserSeed.SYSTEM_USER_ID.equals(userId)
-                || (user.getAuthorities() != null && user.getAuthorities().contains(Role.ROLE_ADMIN))) {
+                || isAdmin(user)
+                // Bir satırın engeli adresin tamamını kapatır; yönetici kendi ikinci satırıyla dışarıda kalmasın.
+                || userDao.findAllWithAddress(user.getEmail()).stream().anyMatch(this::isAdmin)) {
             logger.warn("Refused to block user {}", userId);
             throw new BusinessRuleException(UserMessages.USER_NOT_BLOCKABLE);
         }
@@ -244,6 +246,10 @@ public class UserManager implements UserService {
         return userMapper.toDto(user);
     }
 
+    private boolean isAdmin(User user) {
+        return user.getAuthorities() != null && user.getAuthorities().contains(Role.ROLE_ADMIN);
+    }
+
     private User requireUser(UUID userId) {
         return userDao.findById(userId).orElseThrow(() -> {
             logger.warn("User not found with id: {}", userId);
@@ -253,7 +259,12 @@ public class UserManager implements UserService {
 
     @Override
     public UserDetails loadUserByUsername(String username) {
-        return getUserEntityByEmail(username);
+        var accounts = userDao.findAllWithAddress(username);
+        // Adresin herhangi bir satırı engelliyse engelli satır döner: ikinci satır ya da yazım engeli aşmasın.
+        return blockedAmong(accounts).or(() -> userDao.oldestSpelled(username, accounts)).orElseThrow(() -> {
+            logger.warn("User entity not found with email: {}", LogMasks.email(username));
+            return new ResourceNotFoundException(UserMessages.USER_NOT_FOUND_WITH_EMAIL);
+        });
     }
 
 
