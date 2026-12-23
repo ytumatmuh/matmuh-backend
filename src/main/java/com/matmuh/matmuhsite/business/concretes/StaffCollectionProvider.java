@@ -59,6 +59,7 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
                 filterText(filters, StaffCollectionSchema.FIELD_EMAIL),
                 filterText(filters, StaffCollectionSchema.FIELD_AVESIS_LINK),
                 filterGroup(filters),
+                filterText(filters, StaffCollectionSchema.FIELD_ACADEMIC_TITLE),
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
 

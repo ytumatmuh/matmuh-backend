@@ -45,12 +45,15 @@ public interface StaffDao extends JpaRepository<Staff, UUID> {
               AND (CAST(:avesisLink AS String) IS NULL
                    OR LOWER(s.avesisLink) LIKE LOWER(CONCAT('%', CAST(:avesisLink AS String), '%')))
               AND (:group IS NULL OR :group MEMBER OF s.groups)
+              AND (CAST(:academicTitle AS String) IS NULL
+                   OR LOWER(s.academicTitle) = LOWER(CAST(:academicTitle AS String)))
             """)
     Page<Staff> filter(@Param("firstName") String firstName,
                             @Param("lastName") String lastName,
                             @Param("email") String email,
                             @Param("avesisLink") String avesisLink,
                             @Param("group") StaffGroup group,
+                            @Param("academicTitle") String academicTitle,
                             Pageable pageable);
 
     Optional<Staff> findBySlug(String slug);

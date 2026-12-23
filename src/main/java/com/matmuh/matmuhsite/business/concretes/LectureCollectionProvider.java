@@ -13,6 +13,7 @@ import com.matmuh.matmuhsite.core.dtos.lecture.response.LectureDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
+import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
 import com.matmuh.matmuhsite.core.mappers.LectureMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureDao;
@@ -185,8 +186,7 @@ public class LectureCollectionProvider implements CmsCollectionProvider {
     }
 
     private Integer filterTerm(ObjectNode filters) {
-        var node = filters == null ? null : filters.get(LectureCollectionSchema.FIELD_TERM);
-        return node == null || node.isNull() ? null : node.asInt();
+        return CollectionFilterParser.integer(filters, LectureCollectionSchema.FIELD_TERM);
     }
 
     private Semester filterSemester(ObjectNode filters) {

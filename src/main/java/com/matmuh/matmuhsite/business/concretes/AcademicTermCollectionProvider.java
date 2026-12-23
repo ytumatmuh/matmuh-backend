@@ -9,10 +9,13 @@ import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionItemDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
+import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
+import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
 import com.matmuh.matmuhsite.dataAccess.abstracts.AcademicTermDao;
 import com.matmuh.matmuhsite.entities.AcademicTerm;
 import com.matmuh.matmuhsite.entities.Semester;
 import jakarta.validation.Validator;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +26,8 @@ import java.util.Locale;
 
 @Service
 public class AcademicTermCollectionProvider implements CmsCollectionProvider {
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "startDate");
 
     private final CalendarAdminService calendarAdminService;
     private final AcademicTermDao academicTermDao;
@@ -52,15 +57,13 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
     @Override
     @Transactional(readOnly = true)
     public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
-        var terms = academicTermDao.findAllByOrderByStartDateDescIdAsc();
+        var page = academicTermDao.filter(
+                CollectionFilterParser.text(filters, AcademicTermCollectionSchema.FIELD_ACADEMIC_YEAR),
+                CollectionFilterParser.enumValue(filters, AcademicTermCollectionSchema.FIELD_SEMESTER, Semester.class),
+                OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
-        var page = terms.stream()
-                .skip(offset)
-                .limit(limit)
-                .map(this::toItem)
-                .toList();
-
-        return new CollectionListDto(page, terms.size(), offset, limit);
+        var items = page.getContent().stream().map(this::toItem).toList();
+        return new CollectionListDto(items, page.getTotalElements(), offset, limit);
     }
 
     @Override

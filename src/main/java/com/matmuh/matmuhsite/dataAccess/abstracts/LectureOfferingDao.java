@@ -1,7 +1,10 @@
 package com.matmuh.matmuhsite.dataAccess.abstracts;
 
+import com.matmuh.matmuhsite.entities.InstructionLanguage;
 import com.matmuh.matmuhsite.entities.LectureOffering;
 import com.matmuh.matmuhsite.entities.Semester;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -78,5 +81,25 @@ public interface LectureOfferingDao extends JpaRepository<LectureOffering, UUID>
     List<LectureOffering> findByStaff(@Param("staffId") UUID staffId,
                                            @Param("academicYear") String academicYear,
                                            @Param("semester") Semester semester);
+
+    // Ders ve personel alt sorguda: silinmiş kayıt orada elenir, ilişkisi boş dönem kaydı listeden düşmez.
+    @Query("""
+            SELECT o FROM LectureOffering o
+            WHERE (CAST(:lectureCode AS String) IS NULL OR fk(o.lecture) IN (
+                       SELECT l.id FROM Lecture l WHERE LOWER(l.code) = LOWER(CAST(:lectureCode AS String))))
+              AND (CAST(:academicYear AS String) IS NULL OR o.academicYear = CAST(:academicYear AS String))
+              AND (:semester IS NULL OR o.semester = :semester)
+              AND (:groupNumber IS NULL OR o.groupNumber = :groupNumber)
+              AND (CAST(:staffSlug AS String) IS NULL OR fk(o.staff) IN (
+                       SELECT s.id FROM Staff s WHERE s.slug = CAST(:staffSlug AS String)))
+              AND (:language IS NULL OR o.language = :language)
+            """)
+    Page<LectureOffering> filter(@Param("lectureCode") String lectureCode,
+                                 @Param("academicYear") String academicYear,
+                                 @Param("semester") Semester semester,
+                                 @Param("groupNumber") Integer groupNumber,
+                                 @Param("staffSlug") String staffSlug,
+                                 @Param("language") InstructionLanguage language,
+                                 Pageable pageable);
 
 }

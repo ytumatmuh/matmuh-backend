@@ -180,6 +180,9 @@ public class CmsCollectionManager implements CmsCollectionService {
         var resolvedLocale = localeResolver.resolveForRead(locale);
 
         var provider = providers.get(key);
+        if (provider != null && search != null && !search.isBlank()) {
+            throw new CmsValidationException(CmsMessages.PROVIDER_SEARCH_UNSUPPORTED + key);
+        }
 
         long total;
         List<CollectionItemDto> itemDtos;
