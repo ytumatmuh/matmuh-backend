@@ -41,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -198,6 +199,52 @@ class OAuth2LoginFailureTest {
         token = tokens(login, "school-tenant", "staff@yildiz.edu.tr", "Test Staff", SIGNING_KEY);
 
         assertReturns(finish(login), START_PAGE + "&error=email");
+    }
+
+    @Test
+    void blockedStudentGetsNoTokensAndTheAccountStaysAsItWas() throws Exception {
+        var first = start(START_PAGE);
+        token = tokens(first, "school-tenant", email, "Test Student", SIGNING_KEY);
+        assertThat(location(finish(first))).isEqualTo(START_PAGE);
+        jdbc.update("UPDATE users SET blocked_at = now() WHERE email = ?", email);
+        var before = account();
+        graph = json(200, "{\"department\":\"058\"}");
+
+        var second = start(START_PAGE);
+        token = tokens(second, "school-tenant", email, "New Name", SIGNING_KEY);
+        assertReturns(finish(second), START_PAGE + "&error=blocked");
+        assertThat(account()).isEqualTo(before);
+
+        jdbc.update("UPDATE users SET blocked_at = NULL WHERE email = ?", email);
+        var third = start(START_PAGE);
+        token = tokens(third, "school-tenant", email, "Test Student", SIGNING_KEY);
+        assertThat(location(finish(third))).isEqualTo(START_PAGE);
+    }
+
+    private List<String> account() {
+        return jdbc.queryForList("""
+                SELECT to_jsonb(u)::text FROM users u WHERE u.email = ?
+                UNION ALL SELECT to_jsonb(t)::text FROM refresh_tokens t JOIN users u ON u.id = t.user_id WHERE u.email = ?
+                """, String.class, email, email);
+    }
+
+    // Spring Security kimliği, bölüm sorulmadan önce oturuma yazar; o arada oturum kimlik yerine geçmemeli.
+    @Test
+    void sessionOfALoginStillAskingForTheDepartmentIsNotAnIdentity() throws Exception {
+        var asked = new CountDownLatch(1);
+        graph = exchange -> {
+            asked.countDown();
+            silence(false).to(exchange);
+        };
+        var login = start(START_PAGE);
+        token = tokens(login, "school-tenant", email, "Test Student", SIGNING_KEY);
+        var pending = THREADS.submit(() -> finish(login));
+        assertThat(asked.await(20, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(send("/api/users/me", login.session()).statusCode()).isEqualTo(401);
+
+        release.countDown();
+        pending.get(30, TimeUnit.SECONDS);
     }
 
     @ParameterizedTest

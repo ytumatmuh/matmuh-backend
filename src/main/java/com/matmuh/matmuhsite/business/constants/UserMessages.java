@@ -12,4 +12,7 @@ public class UserMessages {
     public static final String ROLE_REVOKED = "user.role.revoked";
     public static final String ROLE_UNKNOWN = "user.role.unknown";
     public static final String ROLE_NOT_MANAGEABLE = "user.role.not.manageable";
+    public static final String USER_BLOCKED = "user.blocked";
+    public static final String USER_UNBLOCKED = "user.unblocked";
+    public static final String USER_NOT_BLOCKABLE = "user.not.blockable";
 }

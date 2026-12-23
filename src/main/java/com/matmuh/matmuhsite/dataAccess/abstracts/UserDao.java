@@ -21,9 +21,13 @@ public interface UserDao extends JpaRepository<User, UUID> {
     @Query("""
             SELECT u FROM User u
             WHERE (:role IS NULL OR :role MEMBER OF u.authorities)
+              AND (:blocked IS NULL
+                   OR (:blocked = TRUE AND u.blockedAt IS NOT NULL)
+                   OR (:blocked = FALSE AND u.blockedAt IS NULL))
               AND (CAST(:search AS String) IS NULL
                    OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%'))
                    OR LOWER(CONCAT(u.firstName, ' ', u.lastName)) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
             """)
-    Page<User> search(@Param("role") Role role, @Param("search") String search, Pageable pageable);
+    Page<User> search(@Param("role") Role role, @Param("search") String search,
+                      @Param("blocked") Boolean blocked, Pageable pageable);
 }

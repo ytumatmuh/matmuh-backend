@@ -10,6 +10,7 @@ import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.mappers.UserMapper;
 import com.matmuh.matmuhsite.core.utilities.results.*;
+import com.matmuh.matmuhsite.core.utilities.schema.SystemUserSeed;
 import com.matmuh.matmuhsite.dataAccess.abstracts.UserDao;
 import com.matmuh.matmuhsite.entities.Role;
 import com.matmuh.matmuhsite.entities.User;
@@ -23,6 +24,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -131,9 +134,9 @@ public class UserManager implements UserService {
 
 
     @Override
-    public PageDto<UserDto> getUsers(Role role, String search, Pageable pageable) {
-        logger.debug("Getting users role={} search={} page={}", role, search, pageable.getPageNumber());
-        var page = userDao.search(role, search == null || search.isBlank() ? null : search.trim(), pageable);
+    public PageDto<UserDto> getUsers(Role role, String search, Boolean blocked, Pageable pageable) {
+        logger.debug("Getting users role={} search={} blocked={} page={}", role, search, blocked, pageable.getPageNumber());
+        var page = userDao.search(role, search == null || search.isBlank() ? null : search.trim(), blocked, pageable);
         return PageDto.of(page, userMapper::toDto);
     }
 
@@ -178,6 +181,41 @@ public class UserManager implements UserService {
             logger.warn("Refused to manage role {} through the role endpoint", role);
             throw new BusinessRuleException(UserMessages.ROLE_NOT_MANAGEABLE);
         }
+        return requireUser(userId);
+    }
+
+    @Override
+    public UserDto blockUser(UUID userId) {
+        logger.info("Blocking user {}", userId);
+
+        User user = requireUser(userId);
+        if (SystemUserSeed.SYSTEM_USER_ID.equals(userId)
+                || (user.getAuthorities() != null && user.getAuthorities().contains(Role.ROLE_ADMIN))) {
+            logger.warn("Refused to block user {}", userId);
+            throw new BusinessRuleException(UserMessages.USER_NOT_BLOCKABLE);
+        }
+        if (user.getBlockedAt() == null) {
+            user.setBlockedAt(Instant.now().truncatedTo(ChronoUnit.SECONDS));
+            user = userDao.save(user);
+            logger.info("User {} blocked", userId);
+        }
+        return userMapper.toDto(user);
+    }
+
+    @Override
+    public UserDto unblockUser(UUID userId) {
+        logger.info("Unblocking user {}", userId);
+
+        User user = requireUser(userId);
+        if (user.getBlockedAt() != null) {
+            user.setBlockedAt(null);
+            user = userDao.save(user);
+            logger.info("User {} unblocked", userId);
+        }
+        return userMapper.toDto(user);
+    }
+
+    private User requireUser(UUID userId) {
         return userDao.findById(userId).orElseThrow(() -> {
             logger.warn("User not found with id: {}", userId);
             return new ResourceNotFoundException(UserMessages.USER_NOT_FOUND_WITH_ID);

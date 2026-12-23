@@ -154,8 +154,8 @@ class CmsCollectionProviderDeleteTest {
         var offering = LectureOffering.builder().id(UUID.randomUUID()).lecture(lecture)
                 .academicYear("2026-2027").semester(Semester.FALL).groupNumber(1).build();
         when(lectureDao.findByCodeIgnoreCase("mtm1501")).thenReturn(Optional.of(lecture));
-        when(offeringDao.findByLectureIdAndAcademicYearAndSemesterAndGroupNumber(
-                lecture.getId(), "2026-2027", Semester.FALL, 1)).thenReturn(Optional.of(offering));
+        when(offeringDao.findIdsByKey(lecture.getId(), "2026-2027", Semester.FALL, 1))
+                .thenReturn(List.of(offering.getId()));
 
         provider.delete("mtm1501-2026-2027-fall-1", 99);
 
@@ -184,7 +184,7 @@ class CmsCollectionProviderDeleteTest {
 
         var term = AcademicTerm.builder().id(UUID.randomUUID()).academicYear("2026-2027").semester(Semester.FALL)
                 .startDate(LocalDate.of(2026, 9, 21)).endDate(LocalDate.of(2027, 1, 16)).build();
-        when(dao.findAllByOrderByStartDateDesc()).thenReturn(List.of(term));
+        when(dao.findAllByOrderByStartDateDescIdAsc()).thenReturn(List.of(term));
 
         provider.delete("2026-2027-fall", 42);
 
@@ -197,7 +197,7 @@ class CmsCollectionProviderDeleteTest {
         var dao = mock(AcademicTermDao.class);
         var provider = new AcademicTermCollectionProvider(service, dao, MAPPER, validator());
 
-        when(dao.findAllByOrderByStartDateDesc()).thenReturn(List.of());
+        when(dao.findAllByOrderByStartDateDescIdAsc()).thenReturn(List.of());
 
         assertThrows(ResourceNotFoundException.class, () -> provider.delete("2026-2027-fall", 0));
         verify(service, never()).deleteTerm(any());

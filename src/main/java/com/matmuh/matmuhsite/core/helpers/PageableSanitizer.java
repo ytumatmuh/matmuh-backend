@@ -22,6 +22,6 @@ public final class PageableSanitizer {
                 ? pageable.getSort()
                 : Sort.by(Sort.Direction.ASC, defaultSortField);
 
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), StableSort.of(sort));
     }
 }
