@@ -52,7 +52,7 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
     @Override
     @Transactional(readOnly = true)
     public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
-        var terms = academicTermDao.findAllByOrderByStartDateDesc();
+        var terms = academicTermDao.findAllByOrderByStartDateDescIdAsc();
 
         var page = terms.stream()
                 .skip(offset)
@@ -108,7 +108,7 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
     }
 
     private java.util.Optional<AcademicTerm> findBySlug(String slug) {
-        return academicTermDao.findAllByOrderByStartDateDesc().stream()
+        return academicTermDao.findAllByOrderByStartDateDescIdAsc().stream()
                 .filter(term -> slugOf(term.getAcademicYear(), term.getSemester()).equalsIgnoreCase(slug))
                 .findFirst();
     }

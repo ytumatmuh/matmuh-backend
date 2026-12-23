@@ -140,7 +140,8 @@ public class CmsExceptionHandler {
 
     @ExceptionHandler(ResourceAlreadyExistsException.class)
     public ResponseEntity<ProblemDetailsDto> handleAlreadyExists(ResourceAlreadyExistsException exception, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, "Conflict", messageResolver.resolve(exception.getMessage()), request);
+        return problem(HttpStatus.CONFLICT, "Conflict",
+                messageResolver.resolve(exception.getMessage(), exception.getMessageArguments()), request);
     }
 
     @ExceptionHandler(ConcurrencyConflictException.class)

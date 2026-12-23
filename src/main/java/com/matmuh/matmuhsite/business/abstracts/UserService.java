@@ -28,10 +28,14 @@ public interface UserService extends UserDetailsService {
 
     List<UserDto> getUsers();
 
-    PageDto<UserDto> getUsers(Role role, String search, Pageable pageable);
+    PageDto<UserDto> getUsers(Role role, String search, Boolean blocked, Pageable pageable);
 
     UserDto grantRole(UUID userId, Role role);
 
     UserDto revokeRole(UUID userId, Role role);
+
+    UserDto blockUser(UUID userId);
+
+    UserDto unblockUser(UUID userId);
 
 }

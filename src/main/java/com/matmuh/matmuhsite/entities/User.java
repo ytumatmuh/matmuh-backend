@@ -7,6 +7,7 @@ import org.hibernate.annotations.SQLRestriction;
 import lombok.*;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -60,9 +61,17 @@ public class User implements UserDetails {
     @Column(name = "provider_id")
     private String providerId;
 
+    @Column(name = "blocked_at")
+    private Instant blockedAt;
+
 
     @Override
     public String getUsername() {
         return email;
+    }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return blockedAt == null;
     }
 }

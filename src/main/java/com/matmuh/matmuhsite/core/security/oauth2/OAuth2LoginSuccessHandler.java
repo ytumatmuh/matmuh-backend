@@ -115,7 +115,13 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
         AuthLoginResponseDto tokens;
         try {
-            tokens = refreshTokenService.issueTokens(findOrCreateAccount(email, name, department, providerId));
+            User account = findOrCreateAccount(email, name, department, providerId);
+            if (!account.isAccountNonLocked()) {
+                logger.warn("Engelli kullanıcının Microsoft girişi reddedildi: {}", account.getId());
+                redirectWithError(request, response, LoginErrorCodes.BLOCKED);
+                return;
+            }
+            tokens = refreshTokenService.issueTokens(account);
         } catch (RuntimeException e) {
             logger.error("Microsoft girişi hesap adımında düştü: {}", LoginErrorCodes.describe(e));
             redirectWithError(request, response, LoginErrorCodes.FAILED);

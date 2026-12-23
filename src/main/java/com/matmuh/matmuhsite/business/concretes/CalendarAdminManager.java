@@ -141,7 +141,7 @@ public class CalendarAdminManager implements CalendarAdminService {
     @Override
     @Transactional(readOnly = true)
     public List<AcademicTerm> listTerms() {
-        return academicTermDao.findAllByOrderByStartDateDesc();
+        return academicTermDao.findAllByOrderByStartDateDescIdAsc();
     }
 
     @Override
