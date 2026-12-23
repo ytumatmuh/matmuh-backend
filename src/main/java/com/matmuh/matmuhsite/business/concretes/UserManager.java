@@ -7,6 +7,7 @@ import com.matmuh.matmuhsite.core.dtos.common.PageDto;
 import com.matmuh.matmuhsite.core.dtos.user.request.CreateUserRequestDto;
 import com.matmuh.matmuhsite.core.dtos.user.response.UserDto;
 import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
+import com.matmuh.matmuhsite.core.exceptions.ResourceAlreadyExistsException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.mappers.UserMapper;
 import com.matmuh.matmuhsite.core.utilities.results.*;
@@ -23,11 +24,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import com.matmuh.matmuhsite.core.helpers.LogMasks;
@@ -64,8 +68,14 @@ public class UserManager implements UserService {
     }
 
     @Override
+    @Transactional
     public UserDto createUser(CreateUserRequestDto createUserRequestDto) {
         logger.info("Creating user with email: {}", LogMasks.email(createUserRequestDto.getEmail()));
+
+        userDao.lockAddress(createUserRequestDto.getEmail());
+        if (!userDao.findAllWithAddress(createUserRequestDto.getEmail()).isEmpty()) {
+            throw new ResourceAlreadyExistsException(UserMessages.USER_ALREADY_EXISTS);
+        }
 
         User user = new User();
         user.setFirstName(createUserRequestDto.getFirstName());
@@ -90,17 +100,36 @@ public class UserManager implements UserService {
 
     }
 
+    // Aynı kişinin eşzamanlı ilk girişleri adres kilidinde sıraya girer; ikincisi ilkinin açtığı hesabı bulur.
     @Override
-    public UserDto createUserFromOauth2(User user) {
-        logger.info("Creating user from OAuth2 with email: {}", LogMasks.email(user.getEmail()));
-        var savedUser = userDao.save(user);
-        UserDto userDto = new UserDto();
-        userDto.setId(savedUser.getId());
-        userDto.setEmail(savedUser.getEmail());
-        userDto.setFirstName(savedUser.getFirstName());
-        userDto.setLastName(savedUser.getLastName());
-        logger.info("User created from OAuth2 with id: {}", savedUser.getId());
-        return userDto;
+    @Transactional
+    public User findOrCreateFromOauth2(User candidate) {
+        var email = candidate.getEmail();
+        userDao.lockAddress(email);
+        var accounts = userDao.findAllWithAddress(email);
+
+        if (accounts.isEmpty()) {
+            var created = userDao.save(candidate);
+            logger.info("User created from OAuth2 with id: {}", created.getId());
+            return created;
+        }
+
+        var blocked = blockedAmong(accounts);
+        if (blocked.isPresent()) {
+            return blocked.get();
+        }
+
+        var account = userDao.oldestOf(accounts).orElseThrow();
+        if (!Objects.equals(account.getDepartment(), candidate.getDepartment())) {
+            userDao.updateDepartment(account.getId(), candidate.getDepartment());
+            account.setDepartment(candidate.getDepartment());
+        }
+        logger.info("Existing user signs in with OAuth2: {}", account.getId());
+        return account;
+    }
+
+    private Optional<User> blockedAmong(List<User> accounts) {
+        return accounts.stream().filter(account -> !account.isAccountNonLocked()).findFirst();
     }
 
     @Override

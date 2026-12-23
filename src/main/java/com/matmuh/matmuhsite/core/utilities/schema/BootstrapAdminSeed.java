@@ -87,6 +87,8 @@ public class BootstrapAdminSeed implements ApplicationRunner {
             return Outcome.SKIPPED;
         }
 
+        // Sunucu bu sırada istek kabul ediyor olabilir; aynı adresin ilk Microsoft girişiyle sıraya girer (UserDao.lockAddress).
+        jdbcTemplate.queryForList("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(lower(?), 0))", email);
         var existing = jdbcTemplate.queryForList(
                 "SELECT id, email, password FROM users WHERE lower(email) = ? AND NOT is_deleted", email);
         if (existing.size() > 1) {
