@@ -1,14 +1,69 @@
 name: matmuh-backend ci
 
+# Pull requests only run the tests. Pushes to main and v* tags deploy if they pass.
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
     tags:
       - 'v*'
 
+# Deploys run one at a time and the newest runs last. Each pull request has its
+# own group, where a newer push cancels the older run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('backend-pr-{0}', github.ref) || 'backend-deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Runs code from pull requests, forks included: no secrets, read-only token.
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: matmuhDB
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d matmuhDB"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/matmuhDB
+      DB_USERNAME: postgres
+      DB_PASSWORD: throwaway
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run tests
+        run: ./mvnw -B test
+
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          retention-days: 7
+
   backend-build:
+    needs: backend-test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
     env:
