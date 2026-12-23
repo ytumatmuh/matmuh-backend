@@ -7,7 +7,6 @@ import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionItemDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionLookupDto;
 import com.matmuh.matmuhsite.core.helpers.CmsLocaleResolver;
-import com.matmuh.matmuhsite.core.helpers.CollectionSortParser;
 import com.matmuh.matmuhsite.core.helpers.FilePreviewEnricher;
 import com.matmuh.matmuhsite.dataAccess.abstracts.cms.CmsLocaleDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.cms.CollectionDraftDao;
@@ -40,7 +39,6 @@ class CmsCollectionManagerProviderLookupTest {
         found.setData(JSON.createObjectNode().put("fullName", "Prof. Dr. Ayşe Işık"));
         var provider = mock(CmsCollectionProvider.class);
         when(provider.collectionKey()).thenReturn(StaffCollectionSchema.KEY);
-        when(provider.sortColumns()).thenReturn(CollectionSortParser.ALL_COLUMNS);
         when(provider.list(any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new CollectionListDto(List.of(found), 37, 0, 20));
 

@@ -37,14 +37,12 @@ public final class ProviderSort {
 
     // Boş değer jsonb koleksiyonlardaki gibi iki yönde de sonda kalır.
     public Sort resolve(List<CollectionSort> sorts) {
-        if (sorts.isEmpty()) {
-            return defaultSort;
-        }
-        return Sort.by(sorts.stream()
+        var orders = sorts.stream()
                 .flatMap(sort -> expressions.get(sort.isDataField() ? sort.dataField() : sort.column()).stream()
                         .flatMap(expression -> JpaSort.unsafe(
                                 sort.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, expression).stream()))
                 .map(Sort.Order::nullsLast)
-                .toList());
+                .toList();
+        return orders.isEmpty() ? defaultSort : Sort.by(orders);
     }
 }

@@ -4,7 +4,6 @@ import com.matmuh.matmuhsite.business.constants.StaffMessages;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionItemDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
-import com.matmuh.matmuhsite.core.helpers.CollectionSortParser;
 import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -16,10 +15,6 @@ public interface CmsCollectionProvider {
 
     CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
                            int offset, int limit);
-
-    default List<String> sortColumns() {
-        return CollectionSortParser.ALL_COLUMNS;
-    }
 
     CollectionItemDto getBySlug(String slug, String locale);
 

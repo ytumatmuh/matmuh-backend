@@ -30,15 +30,6 @@ class CollectionSortParserTest {
     }
 
     @Test
-    void aColumnTheCollectionDoesNotKeepIsUnknown() {
-        assertEquals("slug", CollectionSortParser.parse(schema, List.of("slug"), "Slug:desc").get(0).column());
-
-        var refused = assertThrows(CmsValidationException.class,
-                () -> CollectionSortParser.parse(schema, List.of("slug"), "createdAt"));
-        assertEquals(List.of("Unknown sort field 'createdAt'. Available: slug, featured, publishedAt."), refused.getErrors());
-    }
-
-    @Test
     void mapsBuiltInColumns() {
         assertEquals("created_at", CollectionSortParser.parse(schema, "createdAt").get(0).column());
         assertEquals("updated_at", CollectionSortParser.parse(schema, "updatedAt:desc").get(0).column());

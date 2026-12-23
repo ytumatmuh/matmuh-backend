@@ -177,11 +177,10 @@ public class CmsCollectionManager implements CmsCollectionService {
 
         var filterNode = CollectionFilterParser.build(def.schema(), filters);
         var filterJson = filterNode == null ? null : filterNode.toString();
-        var provider = providers.get(key);
-        var parsedSorts = provider == null
-                ? CollectionSortParser.parse(def.schema(), sort)
-                : CollectionSortParser.parse(def.schema(), provider.sortColumns(), sort);
+        var parsedSorts = CollectionSortParser.parse(def.schema(), sort);
         var resolvedLocale = localeResolver.resolveForRead(locale);
+
+        var provider = providers.get(key);
 
         long total;
         List<CollectionItemDto> itemDtos;

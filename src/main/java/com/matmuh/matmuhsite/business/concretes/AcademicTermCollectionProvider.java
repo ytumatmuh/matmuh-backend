@@ -32,8 +32,10 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "startDate");
 
+    // academic_terms oluşturma ve güncelleme zamanı tutmaz ama panel bu iki sıralamayı her koleksiyonda sunar:
+    // 400 listeyi hata kutusuna çevirirdi, bu yüzden kabul edilir ve sıraya katılmaz.
     private static final ProviderSort SORT = new ProviderSort("t", AcademicTermCollectionSchema.SCHEMA, DEFAULT_SORT,
-            Map.of("slug", List.of("t.academicYear", "t.semester")));
+            Map.of("slug", List.of("t.academicYear", "t.semester"), "created_at", List.of(), "updated_at", List.of()));
 
     private final CalendarAdminService calendarAdminService;
     private final AcademicTermDao academicTermDao;
@@ -58,12 +60,6 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
     @Override
     public String collectionKey() {
         return AcademicTermCollectionSchema.KEY;
-    }
-
-    // academic_terms oluşturma ve güncelleme zamanı tutmaz.
-    @Override
-    public List<String> sortColumns() {
-        return List.of("slug");
     }
 
     @Override

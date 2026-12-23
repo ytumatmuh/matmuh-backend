@@ -51,7 +51,6 @@ public final class LectureCollectionSchema {
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.required("name", FieldType.SHORT_TEXT, "Ders adı").asSortable(),
             FieldDefinition.of("nameEn", FieldType.SHORT_TEXT, "Ders adı (İngilizce)")
-                    .asSortable()
                     .withHelp("İngilizce sayfada görünen ad. Boş bırakılırsa Türkçe ad gösterilir."),
             FieldDefinition.required(FIELD_CODE, FieldType.SHORT_TEXT, "Ders kodu")
                     .asFilterable()
@@ -88,15 +87,15 @@ public final class LectureCollectionSchema {
             FieldDefinition.of("syllabus", FieldType.OBJECT_ARRAY, "Haftalık program")
                     .withItemFields(SYLLABUS_FIELDS)
                     .withHelp("Her satır bir haftanın konusu. Hafta numarasına göre sıralı döner."),
-            FieldDefinition.of("midtermWeight", FieldType.NUMBER, "Vize ağırlığı (%)").asSortable(),
-            FieldDefinition.of("finalWeight", FieldType.NUMBER, "Final ağırlığı (%)").asSortable(),
-            FieldDefinition.of("theoryHours", FieldType.NUMBER, "Teori saati").asSortable(),
-            FieldDefinition.of("practiceHours", FieldType.NUMBER, "Uygulama saati").asSortable(),
-            FieldDefinition.of("labHours", FieldType.NUMBER, "Laboratuvar saati").asSortable(),
+            FieldDefinition.of("midtermWeight", FieldType.NUMBER, "Vize ağırlığı (%)"),
+            FieldDefinition.of("finalWeight", FieldType.NUMBER, "Final ağırlığı (%)"),
+            FieldDefinition.of("theoryHours", FieldType.NUMBER, "Teori saati"),
+            FieldDefinition.of("practiceHours", FieldType.NUMBER, "Uygulama saati"),
+            FieldDefinition.of("labHours", FieldType.NUMBER, "Laboratuvar saati"),
             FieldDefinition.of("weeklyHours", FieldType.NUMBER, "Haftalık saat (toplam)")
                     .asSortable()
                     .withHelp("Boş bırakılırsa teori + uygulama + laboratuvar toplamından hesaplanır."),
-            FieldDefinition.of("localCredit", FieldType.NUMBER, "Yerel kredi").asSortable(),
+            FieldDefinition.of("localCredit", FieldType.NUMBER, "Yerel kredi"),
             FieldDefinition.of("ects", FieldType.NUMBER, "AKTS").asSortable(),
             FieldDefinition.of("bolognaLink", FieldType.URL, "Bologna sayfası"),
             FieldDefinition.of("notesLink", FieldType.URL, "Not bağlantısı"),

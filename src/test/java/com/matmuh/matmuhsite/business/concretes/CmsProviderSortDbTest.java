@@ -228,9 +228,36 @@ class CmsProviderSortDbTest {
                 + "WHERE academic_year IN ('2093-2094', '2094-2095')");
         assertEquals(List.of("1", "2", "3", "10"), values(own("lecture-offerings", "sort=" + field), "groupNumber").stream()
                 .map(JsonNode::asText).toList());
+    }
 
-        assertProblem("academic-terms?sort=" + field,
-                "Unknown sort field '" + field + "'. Available: slug, academicYear, semester, startDate, endDate.");
+    // Panel bu iki seçeneği her koleksiyonda sunar; dönem tablosunda bu zamanlar yok, liste yine açılmalı.
+    @Test
+    void termsAcceptTheTimesTheyDoNotKeepAndStayInTheDefaultOrder() throws Exception {
+        for (var sort : List.of("createdAt", "createdAt:desc", "updatedAt", "updatedAt:desc", "createdAt:desc,updatedAt")) {
+            assertEquals(List.of("2094-2095-fall", "2093-2094-spring", "2093-2094-fall"),
+                    slugs(own("academic-terms", "sort=" + sort)), sort);
+        }
+        assertEquals(List.of("2093-2094", "2093-2094", "2094-2095"),
+                values(own("academic-terms", "sort=createdAt:desc,academicYear:asc"), "academicYear").stream()
+                        .map(JsonNode::asText).toList());
+        assertEquals(List.of("2093-2094-fall", "2093-2094-spring", "2094-2095-fall"),
+                slugs(own("academic-terms", "sort=startDate,updatedAt:desc")));
+    }
+
+    // Panelin sıralama menüsü bu listeden çizilir.
+    @Test
+    void theMenuOffersOnlyWhatAnEditorWouldSortBy() {
+        assertSortable("lectures", "name", "code", "type", "category", "term", "semester", "weeklyHours", "ects");
+        assertSortable("staff", "firstName", "lastName", "role", "academicTitle", "email", "office");
+        assertSortable("elective-groups", "code", "name", "term", "semester", "ects");
+        assertSortable("lecture-offerings", "lectureCode", "academicYear", "semester", "groupNumber", "staffSlug",
+                "instructorRawName", "language");
+        assertSortable("academic-terms", "academicYear", "semester", "startDate", "endDate");
+    }
+
+    private void assertSortable(String key, String... expected) {
+        assertEquals(List.of(expected), registry.resolve(key).schema().fields().stream()
+                .filter(FieldDefinition::sortable).map(FieldDefinition::name).toList(), key);
     }
 
     @Test
