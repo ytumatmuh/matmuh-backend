@@ -20,7 +20,7 @@ public interface UserService extends UserDetailsService {
 
     UserDto createUser(CreateUserRequestDto createUserRequestDto);
 
-    UserDto createUserFromOauth2(User user);
+    User findOrCreateFromOauth2(User candidate);
 
     User getUserEntityByEmail(String email);
 

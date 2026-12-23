@@ -3,7 +3,6 @@ package com.matmuh.matmuhsite.core.security.oauth2;
 import com.matmuh.matmuhsite.business.abstracts.RefreshTokenService;
 import com.matmuh.matmuhsite.business.abstracts.UserService;
 import com.matmuh.matmuhsite.core.dtos.auth.response.AuthLoginResponseDto;
-import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.AuthCookieFactory;
 import com.matmuh.matmuhsite.core.security.JwtService;
 import com.matmuh.matmuhsite.entities.AuthProvider;
@@ -28,6 +27,7 @@ import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import com.matmuh.matmuhsite.core.helpers.LogMasks;
@@ -88,7 +88,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
             redirectWithError(request, response, LoginErrorCodes.TENANT);
             return;
         }
-        if (email == null || !email.endsWith("@std.yildiz.edu.tr")) {
+        if (email == null || !email.toLowerCase(Locale.ROOT).endsWith("@std.yildiz.edu.tr")) {
             logger.warn("Öğrenci olmayan e-posta ile giriş denemesi: {}", LogMasks.email(email));
             redirectWithError(request, response, LoginErrorCodes.EMAIL);
             return;
@@ -148,29 +148,16 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
             lastName = name.substring(lastSpace + 1);
         }
 
-
-        try {
-            User account = userService.getUserEntityByEmail(email);
-            account.setDepartment(department);
-            logger.info("Mevcut kullanıcı ile oturum açılıyor: {}", LogMasks.email(email));
-            return account;
-
-        } catch (ResourceNotFoundException e) {
-            logger.info("Yeni kullanıcı kaydediliyor: {}", LogMasks.email(email));
-            User newUser = User.builder()
-                    .email(email)
-                    .firstName(firstName)
-                    .lastName(lastName)
-                    .department(department)
-                    .authorities(Set.of(Role.ROLE_USER))
-                    .provider(AuthProvider.YTU_MAIL)
-                    .providerId(providerId)
-                    .isEmailVerified(true)
-                    .build();
-
-            userService.createUserFromOauth2(newUser);
-            return userService.getUserEntityByEmail(email);
-        }
+        return userService.findOrCreateFromOauth2(User.builder()
+                .email(email)
+                .firstName(firstName)
+                .lastName(lastName)
+                .department(department)
+                .authorities(Set.of(Role.ROLE_USER))
+                .provider(AuthProvider.YTU_MAIL)
+                .providerId(providerId)
+                .isEmailVerified(true)
+                .build());
     }
 
     private void endSession(HttpServletRequest request) {

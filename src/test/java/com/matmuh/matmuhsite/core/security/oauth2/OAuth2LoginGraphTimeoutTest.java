@@ -100,7 +100,7 @@ class OAuth2LoginGraphTimeoutTest {
 
     @Test
     void slowGraphWithinTheLimitStillSignsTheStudentIn() throws Exception {
-        when(userService.getUserEntityByEmail(anyString())).thenReturn(new User());
+        when(userService.findOrCreateFromOauth2(any())).thenReturn(new User());
         when(refreshTokenService.issueTokens(any())).thenReturn(new AuthLoginResponseDto("a", "r", 3600));
 
         var response = loginAgainstSlowGraph(200, PATIENT);

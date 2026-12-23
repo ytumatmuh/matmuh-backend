@@ -1,6 +1,7 @@
 package com.matmuh.matmuhsite.business.concretes;
 
 import com.matmuh.matmuhsite.business.abstracts.RefreshTokenService;
+import com.matmuh.matmuhsite.business.abstracts.UserService;
 import com.matmuh.matmuhsite.business.constants.AuthMessages;
 import com.matmuh.matmuhsite.core.dtos.auth.response.AuthLoginResponseDto;
 import com.matmuh.matmuhsite.core.exceptions.InvalidCredentialsException;
@@ -31,14 +32,16 @@ public class RefreshTokenManager implements RefreshTokenService {
 
     private final RefreshTokenDao refreshTokenDao;
     private final JwtService jwtService;
+    private final UserService userService;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${jwt.refresh-validity-days:30}")
     private long refreshValidityDays;
 
-    public RefreshTokenManager(RefreshTokenDao refreshTokenDao, JwtService jwtService) {
+    public RefreshTokenManager(RefreshTokenDao refreshTokenDao, JwtService jwtService, UserService userService) {
         this.refreshTokenDao = refreshTokenDao;
         this.jwtService = jwtService;
+        this.userService = userService;
     }
 
     @Override
@@ -71,7 +74,7 @@ public class RefreshTokenManager implements RefreshTokenService {
             throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_EXPIRED);
         }
 
-        if (!stored.getUser().isAccountNonLocked()) {
+        if (!userService.loadUserByUsername(stored.getUser().getEmail()).isAccountNonLocked()) {
             logger.info("Refresh refused for blocked user {}", stored.getUser().getId());
             throw new InvalidCredentialsException(AuthMessages.REFRESH_TOKEN_INVALID);
         }
