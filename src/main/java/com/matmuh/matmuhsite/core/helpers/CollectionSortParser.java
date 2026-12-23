@@ -32,17 +32,24 @@ public final class CollectionSortParser {
 
     private static final Map<String, String> COLUMNS = Map.of(
             "slug", "slug",
-            "createdat", "created_at",
-            "updatedat", "updated_at"
+            "createdAt", "created_at",
+            "updatedAt", "updated_at"
     );
+
+    public static final List<String> ALL_COLUMNS = List.of("slug", "createdAt", "updatedAt");
 
     public static final int MAX_SORT_FIELDS = 3;
 
     private CollectionSortParser() {}
 
     public static List<CollectionSort> parse(CollectionSchema schema, String value) {
+        return parse(schema, ALL_COLUMNS, value);
+    }
+
+    // Boş liste "sıra istenmedi" demektir; varsayılanı her koleksiyon kendisi bilir.
+    public static List<CollectionSort> parse(CollectionSchema schema, List<String> columns, String value) {
         if (value == null || value.isBlank()) {
-            return List.of(CollectionSort.DEFAULT);
+            return List.of();
         }
 
         var terms = new ArrayList<String>();
@@ -54,7 +61,7 @@ public final class CollectionSortParser {
         }
 
         if (terms.isEmpty()) {
-            return List.of(CollectionSort.DEFAULT);
+            return List.of();
         }
 
         if (terms.size() > MAX_SORT_FIELDS) {
@@ -66,7 +73,7 @@ public final class CollectionSortParser {
         var seen = new LinkedHashSet<String>();
 
         for (var term : terms) {
-            var sort = parseOne(schema, term);
+            var sort = parseOne(schema, columns, term);
             var identity = sort.isDataField() ? "data:" + sort.dataField() : "column:" + sort.column();
             if (!seen.add(identity)) {
                 throw new CmsValidationException("Duplicate sort field '" + term + "'.");
@@ -77,7 +84,7 @@ public final class CollectionSortParser {
         return List.copyOf(sorts);
     }
 
-    private static CollectionSort parseOne(CollectionSchema schema, String value) {
+    private static CollectionSort parseOne(CollectionSchema schema, List<String> columns, String value) {
         var parts = value.split(":", -1);
         if (parts.length > 2) {
             throw new CmsValidationException(
@@ -95,28 +102,28 @@ public final class CollectionSortParser {
         }
 
         var requested = parts[0].trim();
-        var column = COLUMNS.get(requested.toLowerCase(Locale.ROOT));
-        if (column != null) {
-            return new CollectionSort(column, null, descending);
+        var column = columns.stream().filter(requested::equalsIgnoreCase).findFirst();
+        if (column.isPresent()) {
+            return new CollectionSort(COLUMNS.get(column.get()), null, descending);
         }
 
         var field = schema.fields().stream()
                 .filter(candidate -> candidate.name().equals(requested))
                 .findFirst()
                 .orElseThrow(() -> new CmsValidationException(
-                        "Unknown sort field '" + requested + "'. Available: " + available(schema) + "."));
+                        "Unknown sort field '" + requested + "'. Available: " + available(schema, columns) + "."));
 
         if (!field.sortable()) {
             throw new CmsValidationException(
-                    "Field '" + field.name() + "' is not sortable. Available: " + available(schema) + ".");
+                    "Field '" + field.name() + "' is not sortable. Available: " + available(schema, columns) + ".");
         }
 
         return new CollectionSort(null, field.name(), descending, field.type() == FieldType.BOOL);
     }
 
-    private static String available(CollectionSchema schema) {
+    private static String available(CollectionSchema schema, List<String> columns) {
         return Stream.concat(
-                        Stream.of("slug", "createdAt", "updatedAt"),
+                        columns.stream(),
                         sortableFields(schema).stream())
                 .collect(Collectors.joining(", "));
     }

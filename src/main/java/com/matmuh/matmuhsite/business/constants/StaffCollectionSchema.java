@@ -42,9 +42,10 @@ public final class StaffCollectionSchema {
 
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.readOnly("rawName", FieldType.SHORT_TEXT, "Ham ad")
+                    .asSortable()
                     .withHelp("İçe aktarmada gelen ham ad; editörden değiştirilmez."),
-            FieldDefinition.required(FIELD_FIRST_NAME, FieldType.SHORT_TEXT, "Ad").asFilterable(),
-            FieldDefinition.required(FIELD_LAST_NAME, FieldType.SHORT_TEXT, "Soyad").asFilterable(),
+            FieldDefinition.required(FIELD_FIRST_NAME, FieldType.SHORT_TEXT, "Ad").asFilterable().asSortable(),
+            FieldDefinition.required(FIELD_LAST_NAME, FieldType.SHORT_TEXT, "Soyad").asFilterable().asSortable(),
             FieldDefinition.readOnly(DISPLAY_FIELD, FieldType.SHORT_TEXT, "Ad Soyad")
                     .asComputed()
                     .withHelp("Unvan, ad ve soyaddan oluşur."),
@@ -54,13 +55,15 @@ public final class StaffCollectionSchema {
                     .withHelp(ListChoices.help(ListChoices.STAFF_GROUPS,
                             "Birden fazla yazabilirsiniz; bölüm başkanı hem Yönetim hem Akademik Kadro altında listelenir.")),
             FieldDefinition.of("role", FieldType.SHORT_TEXT, "Görev / Rol")
+                    .asSortable()
                     .withHelp("Yönetim kartlarında adın altında görünür, ör. Bölüm Başkanı."),
             FieldDefinition.of("roleEn", FieldType.SHORT_TEXT, "Görev / Rol (İngilizce)")
+                    .asSortable()
                     .withHelp("İngilizce sayfada adın altında görünür, ör. Head of Department. Boşsa Türkçesi gösterilir."),
-            FieldDefinition.of(FIELD_ACADEMIC_TITLE, FieldType.SHORT_TEXT, "Akademik Ünvan").asFilterable(),
-            FieldDefinition.of(FIELD_EMAIL, FieldType.SHORT_TEXT, "E-posta").asFilterable(),
-            FieldDefinition.of("phone", FieldType.SHORT_TEXT, "Telefon"),
-            FieldDefinition.of("office", FieldType.SHORT_TEXT, "Ofis"),
+            FieldDefinition.of(FIELD_ACADEMIC_TITLE, FieldType.SHORT_TEXT, "Akademik Ünvan").asFilterable().asSortable(),
+            FieldDefinition.of(FIELD_EMAIL, FieldType.SHORT_TEXT, "E-posta").asFilterable().asSortable(),
+            FieldDefinition.of("phone", FieldType.SHORT_TEXT, "Telefon").asSortable(),
+            FieldDefinition.of("office", FieldType.SHORT_TEXT, "Ofis").asSortable(),
             FieldDefinition.of("photo", FieldType.IMAGE, "Fotoğraf")
                     .withHelp("Boş bırakılırsa ad-soyad baş harfleri gösterilir."),
             FieldDefinition.of(FIELD_AVESIS_LINK, FieldType.URL, "AVESİS").asFilterable(),

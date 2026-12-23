@@ -61,7 +61,7 @@ class LectureCollectionProviderLanguagesTest {
     void listPassesASingleLanguageToTheDao() {
         provider.list(object("""
                 {"languages": ["ENGLISH"]}
-                """), null, null, 0, 20);
+                """), null, null, List.of(), 0, 20);
 
         assertEquals(Set.of(InstructionLanguage.ENGLISH), searchedLanguages());
     }
@@ -70,7 +70,7 @@ class LectureCollectionProviderLanguagesTest {
     void listSplitsCommaSeparatedLanguagesIntoAnyOf() {
         provider.list(object("""
                 {"languages": ["english, TURKISH"]}
-                """), null, null, 0, 20);
+                """), null, null, List.of(), 0, 20);
 
         assertEquals(Set.of(InstructionLanguage.ENGLISH, InstructionLanguage.TURKISH), searchedLanguages());
     }
@@ -79,7 +79,7 @@ class LectureCollectionProviderLanguagesTest {
     void listWithoutALanguageFilterPassesNull() {
         provider.list(object("""
                 {"term": 1}
-                """), null, null, 0, 20);
+                """), null, null, List.of(), 0, 20);
 
         assertNull(searchedLanguages());
     }
@@ -88,7 +88,7 @@ class LectureCollectionProviderLanguagesTest {
     void listRejectsAnUnknownLanguage() {
         var ex = assertThrows(CmsValidationException.class, () -> provider.list(object("""
                 {"languages": ["FRENCH"]}
-                """), null, null, 0, 20));
+                """), null, null, List.of(), 0, 20));
 
         assertEquals(List.of(LectureMessages.LANGUAGE_INVALID), ex.getErrors());
     }

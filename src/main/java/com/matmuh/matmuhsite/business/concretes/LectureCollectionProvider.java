@@ -14,7 +14,9 @@ import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
+import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.ProviderSort;
 import com.matmuh.matmuhsite.core.mappers.LectureMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureDao;
 import com.matmuh.matmuhsite.entities.Lecture;
@@ -37,12 +39,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class LectureCollectionProvider implements CmsCollectionProvider {
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "code");
+
+    private static final ProviderSort SORT = new ProviderSort("l", LectureCollectionSchema.SCHEMA, DEFAULT_SORT, Map.of());
 
     private static final String SEMESTER_INVALID =
             "Field 'semester' must be one of FALL, SPRING, SUMMER.";
@@ -61,7 +66,8 @@ public class LectureCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
+                                  int offset, int limit) {
         var page = lectureDao.search(
                 filterTerm(filters),
                 filterSemester(filters),
@@ -73,7 +79,7 @@ public class LectureCollectionProvider implements CmsCollectionProvider {
                 filterLanguages(filters),
                 filterCode(filters),
                 search,
-                OffsetPageable.of(offset, limit, DEFAULT_SORT));
+                OffsetPageable.of(offset, limit, SORT.resolve(sorts)));
 
         var lectures = page.getContent();
         var dtos = lectures.stream().map(lectureMapper::toDto).toList();

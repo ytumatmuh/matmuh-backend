@@ -24,12 +24,16 @@ public final class AcademicTermCollectionSchema {
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.required(FIELD_ACADEMIC_YEAR, FieldType.SHORT_TEXT, "Akademik yıl")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("2026-2027 biçiminde yazın."),
             FieldDefinition.requiredSelect(FIELD_SEMESTER, "Yarıyıl", ChoiceSource.ofValues("FALL", "SPRING", "SUMMER"))
-                    .asFilterable(),
+                    .asFilterable()
+                    .asSortable(),
             FieldDefinition.required(FIELD_START_DATE, FieldType.DATE, "Başlangıç")
+                    .asSortable()
                     .withHelp("Derslerin başladığı ilk gün. Haftalık ders programı bu aralıkta tarihlere açılır."),
             FieldDefinition.required(FIELD_END_DATE, FieldType.DATE, "Bitiş")
+                    .asSortable()
                     .withHelp("Derslerin bittiği son gün.")
     ));
 }

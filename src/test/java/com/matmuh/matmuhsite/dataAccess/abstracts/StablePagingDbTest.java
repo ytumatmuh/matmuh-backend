@@ -242,7 +242,7 @@ class StablePagingDbTest {
     }
 
     private List<UUID> ids(CmsCollectionProvider provider, int offset, int limit) {
-        return provider.list(null, null, null, offset, limit).getItems().stream().map(CollectionItemDto::getId).toList();
+        return provider.list(null, null, null, List.of(), offset, limit).getItems().stream().map(CollectionItemDto::getId).toList();
     }
 
     private List<UUID> walk(String field, Function<Pageable, Page<UUID>> query) {

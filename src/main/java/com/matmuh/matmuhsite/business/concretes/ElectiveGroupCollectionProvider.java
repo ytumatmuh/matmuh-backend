@@ -14,7 +14,9 @@ import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
+import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.ProviderSort;
 import com.matmuh.matmuhsite.dataAccess.abstracts.ElectiveGroupDao;
 import com.matmuh.matmuhsite.entities.DegreeLevel;
 import com.matmuh.matmuhsite.entities.ElectiveGroup;
@@ -27,13 +29,17 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "code");
+
+    private static final ProviderSort SORT = new ProviderSort("g", ElectiveGroupCollectionSchema.SCHEMA, DEFAULT_SORT, Map.of());
 
     private final ElectiveGroupService electiveGroupService;
     private final ElectiveGroupDao electiveGroupDao;
@@ -47,7 +53,8 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
+                                  int offset, int limit) {
         var code = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_CODE);
         var name = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_NAME);
         var page = electiveGroupDao.search(
@@ -57,7 +64,7 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
                 code == null ? name : code,
                 code == null ? null : name,
                 search,
-                OffsetPageable.of(offset, limit, DEFAULT_SORT));
+                OffsetPageable.of(offset, limit, SORT.resolve(sorts)));
 
         var items = page.getContent().stream()
                 .map(group -> toItem(electiveGroupService.toDto(group), group.getVersion()))
