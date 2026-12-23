@@ -941,10 +941,10 @@ public class CmsCollectionManager implements CmsCollectionService {
             return new CollectionLookupDto(resolved, resolved.size());
         }
 
-        var needle = query == null || query.isBlank() ? null : query.trim().toLowerCase(Locale.ROOT);
-        if (needle != null && providers.containsKey(def.key())) {
-            return lookupAcrossProvider(def, needle, locale, window);
-        }
+        // Tablo tabanlı koleksiyonda eşleşmeyi listenin kelime araması yapar; ada bakan ikinci bir süzgeç
+        // "isik" ile bulunan "Işık"ı geri atardı.
+        var needle = query == null || query.isBlank() || providers.containsKey(def.key())
+                ? null : query.trim().toLowerCase(Locale.ROOT);
 
         var page = list(def.key(), null, null, null, false, locale, query, 0, window);
 
@@ -957,25 +957,6 @@ public class CmsCollectionManager implements CmsCollectionService {
         // seçici olmayan bir "daha var" sayısı gösterirdi.
         var total = needle == null ? page.getTotal() : items.size();
         return new CollectionLookupDto(items, total);
-    }
-
-    // Seçici yalnız görünen ada bakar, listenin araması (q) başka alanlara da; ilk sayfayı
-    // bellekte süzmek 20. personelden sonrasını seçilemez yapıyordu. Sayfalar sonuna kadar taranır — seçici için ucuz.
-    private CollectionLookupDto lookupAcrossProvider(CollectionRegistry.CollectionDefinition def,
-                                                     String needle, String locale, int window) {
-        var matches = new ArrayList<CollectionLookupDto.Item>();
-        var offset = 0;
-        long total;
-        do {
-            var page = list(def.key(), null, null, null, false, locale, null, offset, LOOKUP_MAX_LIMIT);
-            page.getItems().stream()
-                    .map(item -> new CollectionLookupDto.Item(item.getSlug(), labelOf(def, item)))
-                    .filter(item -> item.label().toLowerCase(Locale.ROOT).contains(needle))
-                    .forEach(matches::add);
-            total = page.getTotal();
-            offset += LOOKUP_MAX_LIMIT;
-        } while (offset < total);
-        return new CollectionLookupDto(matches.stream().limit(window).toList(), matches.size());
     }
 
     private String labelOf(CollectionRegistry.CollectionDefinition def, CollectionItemDto item) {
