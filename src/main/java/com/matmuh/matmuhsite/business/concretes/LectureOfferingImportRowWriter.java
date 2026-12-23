@@ -71,6 +71,9 @@ public class LectureOfferingImportRowWriter {
         }
 
         lectureOfferingDao.lockLecture(lecture.getId());
+        if (staff != null && staffDao.lockStaff(staff.getId()) == null) {
+            throw new ResourceNotFoundException(StaffMessages.STAFF_NOT_FOUND + " (" + row.getStaffId() + ")");
+        }
         var existing = lectureOfferingDao.findByLectureIdAndAcademicYearAndSemesterAndGroupNumber(
                 lecture.getId(), row.getAcademicYear(), row.getSemester(), row.getGroupNumber());
 

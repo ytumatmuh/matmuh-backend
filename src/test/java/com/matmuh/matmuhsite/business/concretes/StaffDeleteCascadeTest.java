@@ -25,6 +25,7 @@ import com.matmuh.matmuhsite.entities.ScheduleSlot;
 import com.matmuh.matmuhsite.entities.Semester;
 import com.matmuh.matmuhsite.entities.Staff;
 import com.matmuh.matmuhsite.entities.StaffGroup;
+import com.matmuh.matmuhsite.entities.StaffHistory;
 import com.matmuh.matmuhsite.entities.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// Personel silinince açılışları JPA cascade ile gider; açılışa bağlı satırlar da açılış ve ders
+// history=delete ile personel silinince açılışları JPA cascade ile gider; açılışa bağlı satırlar da açılış ve ders
 // silmedeki kuralla (OfferingDependents) düşmeli. Kural ayrıntıları LectureOfferingDeleteCascadeTest'te.
 @SpringBootTest
 class StaffDeleteCascadeTest {
@@ -139,7 +140,7 @@ class StaffDeleteCascadeTest {
     void deletedStaffTakesOfferingsSlotsEnrollmentsAndExamsWithThem() {
         assertEquals(Set.of(first.examTitle(), second.examTitle(), other.examTitle()), examsOnThePublicCalendar());
 
-        staffService.deleteStaff(leaving.getId());
+        staffService.deleteStaff(leaving.getId(), StaffHistory.DELETE);
 
         assertTrue(isDeleted("staff", leaving.getId()));
         assertDependentsAreGone(first);
@@ -150,7 +151,7 @@ class StaffDeleteCascadeTest {
     // CMS `staff` koleksiyonu REST ile aynı silme yolundan geçmeli.
     @Test
     void deletingThroughTheCmsCollectionFollowsTheSameRule() {
-        staffCollectionProvider.delete(leaving.getSlug(), null);
+        staffCollectionProvider.delete(leaving.getSlug(), null, "delete");
 
         assertTrue(isDeleted("staff", leaving.getId()));
         assertDependentsAreGone(first);
@@ -160,7 +161,7 @@ class StaffDeleteCascadeTest {
 
     @Test
     void notesSurviveUnboundAndStayReadable() {
-        staffService.deleteStaff(leaving.getId());
+        staffService.deleteStaff(leaving.getId(), StaffHistory.DELETE);
 
         for (var noteId : List.of(first.note(), second.note())) {
             assertFalse(isDeleted("lecture_notes", noteId));
@@ -172,7 +173,7 @@ class StaffDeleteCascadeTest {
 
     @Test
     void offeringsOfOtherStaffAreUntouched() {
-        staffService.deleteStaff(leaving.getId());
+        staffService.deleteStaff(leaving.getId(), StaffHistory.DELETE);
 
         assertEquals(List.of(other.slot()), weeklySlotIds());
         assertEquals(List.of(other.offering().getId()), myOfferingIds());
@@ -185,7 +186,7 @@ class StaffDeleteCascadeTest {
     void staffWithoutOfferingsCanBeDeleted() {
         var assistant = staff("no-offerings");
 
-        staffService.deleteStaff(assistant.getId());
+        staffService.deleteStaff(assistant.getId(), StaffHistory.DELETE);
 
         assertTrue(isDeleted("staff", assistant.getId()));
         assertEquals(3, weeklySlotIds().size());

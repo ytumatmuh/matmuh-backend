@@ -39,7 +39,7 @@ class CmsCollectionControllerPurgeRoutesTest {
                 .andExpect(content().json("{\"purged\":3}"))
                 .andExpect(jsonPath("$.purged").value(3));
 
-        verify(service, never()).archive(any(), any(), any(), any());
+        verify(service, never()).archive(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -48,6 +48,6 @@ class CmsCollectionControllerPurgeRoutesTest {
                 .andExpect(status().isNoContent());
 
         verify(service).purge("news", "eski-haber", "necip");
-        verify(service, never()).archive(any(), any(), any(), any());
+        verify(service, never()).archive(any(), any(), any(), any(), any());
     }
 }

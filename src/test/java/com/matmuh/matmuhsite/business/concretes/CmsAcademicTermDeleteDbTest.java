@@ -59,7 +59,7 @@ class CmsAcademicTermDeleteDbTest {
         assertTrue(provider.existsBySlug(SLUG));
 
         // Sağlayıcı sürüm tutmuyor (AcademicTerm'de @Version yok), okumada 0 dönüyor.
-        var result = collectionService.archive(KEY, SLUG, 0, USER);
+        var result = collectionService.archive(KEY, SLUG, 0, null, USER);
 
         assertEquals(KEY, result.collectionKey());
         assertEquals(SLUG, result.slug());
@@ -74,14 +74,14 @@ class CmsAcademicTermDeleteDbTest {
     void deletingWithoutAVersionIsRefusedAndKeepsTheRow() {
         calendarAdminService.saveTerm(request());
 
-        assertThrows(CmsValidationException.class, () -> collectionService.archive(KEY, SLUG, null, USER));
+        assertThrows(CmsValidationException.class, () -> collectionService.archive(KEY, SLUG, null, null, USER));
 
         assertTrue(provider.existsBySlug(SLUG));
     }
 
     @Test
     void deletingAnUnknownSlugIs404() {
-        assertThrows(ResourceNotFoundException.class, () -> collectionService.archive(KEY, SLUG, 0, USER));
+        assertThrows(ResourceNotFoundException.class, () -> collectionService.archive(KEY, SLUG, 0, null, USER));
     }
 
     private SaveAcademicTermRequestDto request() {

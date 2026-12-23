@@ -88,9 +88,9 @@ class CmsCollectionManagerContractTest {
     // sağlayıcılı koleksiyonda aynı uç satırı kendi tablosunda siler ve yanıt şekli değişmez.
     @Test
     void providerBackedArchiveDeletesThroughTheProvider() {
-        var result = manager.archive(PROVIDER_KEY, TERM_SLUG, 3, USER);
+        var result = manager.archive(PROVIDER_KEY, TERM_SLUG, 3, null, USER);
 
-        verify(termProvider).delete(TERM_SLUG, 3);
+        verify(termProvider).delete(TERM_SLUG, 3, null);
         assertEquals(PROVIDER_KEY, result.collectionKey());
         assertEquals(TERM_SLUG, result.slug());
         assertEquals(3, result.version());
@@ -101,10 +101,10 @@ class CmsCollectionManagerContractTest {
     @Test
     void providerBackedArchiveWithoutVersionIsRefused() {
         var error = assertThrows(CmsValidationException.class,
-                () -> manager.archive(PROVIDER_KEY, TERM_SLUG, null, USER));
+                () -> manager.archive(PROVIDER_KEY, TERM_SLUG, null, null, USER));
 
         assertTrue(error.getMessage().contains("Version is required"));
-        verify(termProvider, never()).delete(any(), any());
+        verify(termProvider, never()).delete(any(), any(), any());
     }
 
     // Silme sağlayıcıya iniyor ama geri yükleme ve purge inemez: satır kendi tablosunda
@@ -117,7 +117,7 @@ class CmsCollectionManagerContractTest {
         assertThrows(CmsValidationException.class, () -> manager.purge(PROVIDER_KEY, TERM_SLUG, USER));
         assertThrows(CmsValidationException.class, () -> manager.purgeArchived(PROVIDER_KEY, USER));
 
-        verify(termProvider, never()).delete(any(), any());
+        verify(termProvider, never()).delete(any(), any(), any());
     }
 
     // Bekleyen taslak editörün slotudur, listenin penceresi değil: offset, sıralama ve
@@ -200,7 +200,7 @@ class CmsCollectionManagerContractTest {
     void archiveWithoutVersionIsRefused() {
         when(itemDao.findByCollectionKeyAndSlug(KEY, "yeni-urun")).thenReturn(Optional.of(item("yeni-urun", "tr", 2)));
 
-        assertThrows(CmsValidationException.class, () -> manager.archive(KEY, "yeni-urun", null, USER));
+        assertThrows(CmsValidationException.class, () -> manager.archive(KEY, "yeni-urun", null, null, USER));
     }
 
     // Yoldaki slug eski bir adresse hiçbir yazma onu takip etmez: 409 reason=moved,
@@ -219,7 +219,7 @@ class CmsCollectionManagerContractTest {
         assertMoved(assertThrows(SlugConflictException.class,
                 () -> manager.saveItemDraft(KEY, "eski-adres", USER, new SaveDraftRequestDto(data("title", "X")), null)));
         assertMoved(assertThrows(SlugConflictException.class,
-                () -> manager.archive(KEY, "eski-adres", 1, USER)));
+                () -> manager.archive(KEY, "eski-adres", 1, null, USER)));
         assertMoved(assertThrows(SlugConflictException.class,
                 () -> manager.restore(KEY, "eski-adres", USER)));
         assertMoved(assertThrows(SlugConflictException.class,

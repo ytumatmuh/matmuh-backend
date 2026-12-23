@@ -2,6 +2,7 @@ package com.matmuh.matmuhsite.entities;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 import lombok.*;
@@ -13,6 +14,8 @@ import java.util.*;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
+// Bütün kolonları yazan bir güncelleme, o sırada silinen hocanın bağını ya da silinmiş kaydı geri getirirdi.
+@DynamicUpdate
 @SQLDelete(sql = "UPDATE lecture_offerings SET is_deleted = true WHERE id = ?")
 @SQLRestriction("is_deleted = false")
 @Entity

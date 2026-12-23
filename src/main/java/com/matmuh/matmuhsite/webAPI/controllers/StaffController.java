@@ -18,6 +18,7 @@ import com.matmuh.matmuhsite.entities.Semester;
 import com.matmuh.matmuhsite.entities.StaffGroup;
 import com.matmuh.matmuhsite.core.helpers.MessageResolver;
 import com.matmuh.matmuhsite.core.helpers.PageableSanitizer;
+import com.matmuh.matmuhsite.core.helpers.StaffHistoryParser;
 import com.matmuh.matmuhsite.entities.NoteReviewStatus;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -122,10 +123,13 @@ public class StaffController {
         return ResponseEntity.ok(new SuccessDataResult<>(updated, messageResolver.resolve(StaffMessages.STAFF_UPDATED_SUCCESSFULLY), HttpStatus.OK));
     }
 
-    @Operation(summary = "Personel sil", description = "Personeli soft-delete eder (ADMIN).")
+    @Operation(summary = "Personel sil", description = "Personeli soft-delete eder (ADMIN). history=keep (varsayılan) verdiği dönem kayıtlarını olduğu gibi "
+            + "bırakır, eğitmen yerine adı yazılır. history=delete dönem kayıtlarını da siler; ders saatleri, öğrenci kayıtları "
+            + "ve sınav tarihleri kalıcı gider.")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Result> deleteStaff(@PathVariable UUID id) {
-        staffService.deleteStaff(id);
+    public ResponseEntity<Result> deleteStaff(@PathVariable UUID id,
+                                              @RequestParam(required = false) String history) {
+        staffService.deleteStaff(id, StaffHistoryParser.parse(history));
         return ResponseEntity.ok(new SuccessResult(messageResolver.resolve(StaffMessages.STAFF_DELETED_SUCCESSFULLY), HttpStatus.OK));
     }
 }

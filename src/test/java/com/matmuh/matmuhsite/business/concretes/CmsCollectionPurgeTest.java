@@ -57,7 +57,7 @@ class CmsCollectionPurgeTest {
         var renamed = collectionService.renameSlug(KEY, SLUG, new RenameSlugRequestDto(SLUG + "-tasindi", first.getVersion()), false, USER);
         collectionService.saveItemDraft(KEY, renamed.getSlug(), USER, new SaveDraftRequestDto(data("Taslak")), null);
         assertThrows(ConcurrencyConflictException.class, () -> collectionService.purge(KEY, renamed.getSlug(), USER));
-        collectionService.archive(KEY, renamed.getSlug(), renamed.getVersion(), USER);
+        collectionService.archive(KEY, renamed.getSlug(), renamed.getVersion(), null, USER);
 
         var second = create();
         assertEquals(SLUG + "-2", second.getSlug(), "the archived item and its alias still hold the slug");
@@ -69,7 +69,7 @@ class CmsCollectionPurgeTest {
         assertEquals(0, count("collection_drafts", "slug", renamed.getSlug()));
         assertThrows(ResourceNotFoundException.class, () -> collectionService.getBySlug(KEY, renamed.getSlug(), USER, null));
 
-        collectionService.archive(KEY, second.getSlug(), second.getVersion(), USER);
+        collectionService.archive(KEY, second.getSlug(), second.getVersion(), null, USER);
         collectionService.purge(KEY, second.getSlug(), USER);
         assertEquals(SLUG, create().getSlug(), "slug is not free after purge");
     }

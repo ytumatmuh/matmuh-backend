@@ -185,13 +185,16 @@ public class CmsCollectionController {
             description = "jsonb koleksiyonda item'ı arşivler; kalıcı silme yok, slug rezerve kalır. "
                     + "Sürüm tüketilmez: aynı numara arşivler, geri yükler ve sonrasında yayınlar. "
                     + "Sağlayıcı tabanlı koleksiyonda satır kendi tablosunda silinir; geri yükleme yoktur. "
-                    + "Sürüm her iki durumda da zorunlu.")
+                    + "Sürüm her iki durumda da zorunlu. "
+                    + "history yalnız staff koleksiyonunda: keep (varsayılan) kişinin dönem kayıtlarını adıyla bırakır, "
+                    + "delete hepsini siler; başka koleksiyonda 400.")
     @DeleteMapping("/{key}/{slug}")
     public ArchiveResultDto archive(@PathVariable String key,
                                     @PathVariable String slug,
                                     @RequestParam(required = false) Integer version,
+                                    @RequestParam(required = false) String history,
                                     Authentication authentication) {
-        return collectionService.archive(key, slug, version, authentication.getName());
+        return collectionService.archive(key, slug, version, history, authentication.getName());
     }
 
     @Operation(summary = "Item geri yükle", description = "Arşivlenmiş item'ı geri yükler.")

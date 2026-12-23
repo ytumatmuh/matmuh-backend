@@ -7,6 +7,7 @@ import com.matmuh.matmuhsite.core.dtos.staff.request.UpdateStaffRequestDto;
 import com.matmuh.matmuhsite.core.dtos.staff.response.StaffDto;
 import com.matmuh.matmuhsite.entities.Staff;
 import com.matmuh.matmuhsite.entities.StaffGroup;
+import com.matmuh.matmuhsite.entities.StaffHistory;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,7 +23,7 @@ public interface StaffService {
 
     StaffDto updateStaff(UUID id, UpdateStaffRequestDto updateStaffRequestDto);
 
-    void deleteStaff(UUID id);
+    void deleteStaff(UUID id, StaffHistory history);
 
     PageDto<StaffDto> getStaff(String search, StaffGroup group, String academicTitle, Pageable pageable);
 
