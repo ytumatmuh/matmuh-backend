@@ -155,6 +155,22 @@ class BootstrapAdminSeedTest {
     }
 
     @Test
+    void aBlockedUserIsUnblockedWhenPromotedAndCanSignIn() throws Exception {
+        var email = uniqueEmail();
+        var id = insertUser(email, passwordEncoder.encode(PASSWORD), "ROLE_USER");
+        jdbc.update("UPDATE users SET blocked_at = now() WHERE id = ?", id);
+
+        assertEquals(Outcome.PROMOTED, seedWith(email, PASSWORD).seed());
+
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ? AND blocked_at IS NULL", Integer.class, id));
+        var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(securityFilterChain).build();
+        var login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(new ObjectMapper().writeValueAsString(new LoginBody(email, PASSWORD))))
+                .andReturn().getResponse();
+        assertEquals(200, login.getStatus(), login.getContentAsString());
+    }
+
+    @Test
     void aShortPasswordStopsTheStartup() {
         var email = uniqueEmail();
 
