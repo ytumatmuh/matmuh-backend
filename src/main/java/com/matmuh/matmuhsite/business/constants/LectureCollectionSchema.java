@@ -3,8 +3,6 @@ package com.matmuh.matmuhsite.business.constants;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionSchema;
 import com.matmuh.matmuhsite.core.dtos.cms.response.ChoiceSource;
 import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
-import com.matmuh.matmuhsite.entities.DegreeLevel;
-import com.matmuh.matmuhsite.entities.InstructionLanguage;
 import com.matmuh.matmuhsite.entities.LectureCategory;
 import com.matmuh.matmuhsite.entities.LectureType;
 import com.matmuh.matmuhsite.entities.cms.FieldType;
@@ -41,12 +39,6 @@ public final class LectureCollectionSchema {
             FieldDefinition.of("topicEn", FieldType.LONG_TEXT, "Konu (İngilizce)")
     );
 
-    private static final String[] DEGREE_LEVEL_OPTIONS =
-            Arrays.stream(DegreeLevel.values()).map(Enum::name).toArray(String[]::new);
-
-    private static final String[] LANGUAGE_OPTIONS =
-            Arrays.stream(InstructionLanguage.values()).map(Enum::name).toArray(String[]::new);
-
     private static final List<FieldDefinition> STAFF_FIELDS = List.of(
             FieldDefinition.of("firstName", FieldType.SHORT_TEXT, "Ad"),
             FieldDefinition.of("lastName", FieldType.SHORT_TEXT, "Soyad"),
@@ -64,9 +56,9 @@ public final class LectureCollectionSchema {
                     .asFilterable()
                     .withHelp("Sayfa adresi bu koddan üretilir. Filtre olarak kullanıldığında ad, kod ve içerikte arama yapar."),
             FieldDefinition.of(FIELD_LANGUAGES, FieldType.STRING_ARRAY, "Eğitim dili")
-                    .withSource(ChoiceSource.ofValues(LANGUAGE_OPTIONS))
+                    .withSource(ListChoices.LANGUAGES)
                     .asFilterable()
-                    .withHelp("Dersin verildiği diller; iki dilde veriliyorsa ikisini de seçin."),
+                    .withHelp(ListChoices.help(ListChoices.LANGUAGES, "Ders iki dilde veriliyorsa ikisini de yazın.")),
             FieldDefinition.of("about", FieldType.LONG_TEXT, "Ders içeriği"),
             FieldDefinition.of("aboutEn", FieldType.LONG_TEXT, "Ders içeriği (İngilizce)")
                     .withHelp("Boş bırakılırsa İngilizce sayfada Türkçe içerik gösterilir."),
@@ -75,9 +67,10 @@ public final class LectureCollectionSchema {
             FieldDefinition.of("resources", FieldType.LONG_TEXT, "Kaynaklar"),
             FieldDefinition.of("resourcesEn", FieldType.LONG_TEXT, "Kaynaklar (İngilizce)"),
             FieldDefinition.of(FIELD_DEGREE_LEVELS, FieldType.STRING_ARRAY, "Öğrenim düzeyi")
-                    .withSource(ChoiceSource.ofValues(DEGREE_LEVEL_OPTIONS))
+                    .withSource(ListChoices.DEGREE_LEVELS)
                     .asFilterable()
-                    .withHelp("Bir ders birden fazla programda okutulabilir; lisansüstü seçmeli havuzu hem yüksek lisansta hem doktorada geçerlidir. Boş bırakılırsa ders kodundan türetilir."),
+                    .withHelp(ListChoices.help(ListChoices.DEGREE_LEVELS,
+                            "Birden fazla yazabilirsiniz; lisansüstü seçmeli dersler hem Yüksek Lisans hem Doktora içindir. Boş bırakılırsa ders kodundan belirlenir.")),
             FieldDefinition.select(FIELD_TYPE, "Ders türü", ChoiceSource.ofValues(TYPE_OPTIONS))
                     .asFilterable()
                     .withHelp("Müfredatta zorunlu ve seçmeli bloklarını ayırmak için kullanılır. Bir ders seçmeli bir slota eklendiğinde boşsa otomatik Seçmeli olur."),

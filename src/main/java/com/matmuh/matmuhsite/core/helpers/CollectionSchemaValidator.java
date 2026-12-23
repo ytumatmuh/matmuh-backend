@@ -8,6 +8,7 @@ import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionSchema;
 import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
 import com.matmuh.matmuhsite.entities.cms.FieldType;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
+import com.matmuh.matmuhsite.core.exceptions.CmsValidationException.Detail;
 
 import java.util.Map;
 
@@ -17,7 +18,9 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public final class CollectionSchemaValidator {
 
@@ -28,6 +31,10 @@ public final class CollectionSchemaValidator {
     private static final java.util.Set<String> ENVELOPE_KEYS = java.util.Set.of("id", "slug");
 
     private static final int SHORT_TEXT_MAX_LENGTH = 255;
+
+    private static final String CHOICE_INVALID = "cms.choice.invalid";
+    private static final String CHOICE_INVALID_IN_ROW = "cms.choice.invalid.in.row";
+    private static final Pattern ROW = Pattern.compile("\\[(\\d+)]\\.[^\\[]*$");
 
     private static final List<FieldDefinition> IMAGE_FIELDS = List.of(
             FieldDefinition.required("src", FieldType.URL, "Src"),
@@ -51,20 +58,20 @@ public final class CollectionSchemaValidator {
     }
 
     public static ObjectNode validateAndStrip(CollectionSchema schema, JsonNode data, boolean isDraft) {
-        var errors = new ArrayList<String>();
+        var errors = new ArrayList<Detail>();
         var result = validateObject(schema.fields(), data, isDraft, errors, null);
         if (!errors.isEmpty()) {
-            throw new CmsValidationException(errors);
+            throw CmsValidationException.ofDetails(errors);
         }
         return result;
     }
 
     private static ObjectNode validateObject(List<FieldDefinition> fields, JsonNode data,
-                                             boolean isDraft, List<String> errors, String path) {
+                                             boolean isDraft, List<Detail> errors, String path) {
         var result = NODES.objectNode();
 
         if (data == null || !data.isObject()) {
-            errors.add((path == null ? "Data" : "Field '" + path + "'") + " must be a JSON object.");
+            errors.add(new Detail((path == null ? "Data" : "Field '" + path + "'") + " must be a JSON object."));
             return result;
         }
 
@@ -80,7 +87,7 @@ public final class CollectionSchemaValidator {
 
             if (!hasValue) {
                 if (field.required() && !isDraft) {
-                    errors.add("Field '" + fieldPath + "' is required.");
+                    errors.add(new Detail("Field '" + fieldPath + "' is required."));
                 }
                 continue;
             }
@@ -98,7 +105,7 @@ public final class CollectionSchemaValidator {
             if (field.type() == FieldType.FILE) {
                 var file = validateObject(FILE_FIELDS, value, isDraft, errors, fieldPath);
                 if (!FileUrlRule.accepts(file)) {
-                    errors.add("Field '" + fieldPath + "." + FILE_URL + "' " + FileUrlRule.EXPECTATION + ".");
+                    errors.add(new Detail("Field '" + fieldPath + "." + FILE_URL + "' " + FileUrlRule.EXPECTATION + "."));
                 }
                 result.set(field.name(), file);
                 continue;
@@ -106,11 +113,13 @@ public final class CollectionSchemaValidator {
 
             var typeError = typeErrorFor(value, field);
             if (typeError != null) {
-                errors.add("Field '" + fieldPath + "': " + typeError);
+                errors.add(new Detail("Field '" + fieldPath + "': " + typeError));
                 continue;
             }
 
-            result.set(field.name(), value.deepCopy());
+            result.set(field.name(), hasFixedChoices(field)
+                    ? validateChoices(field, value, errors, fieldPath)
+                    : value.deepCopy());
         }
 
         for (Map.Entry<String, JsonNode> prop : data.properties()) {
@@ -122,18 +131,18 @@ public final class CollectionSchemaValidator {
                 continue;
             }
             var unknownPath = path == null ? prop.getKey() : path + "." + prop.getKey();
-            errors.add("Unknown field '" + unknownPath + "'.");
+            errors.add(new Detail("Unknown field '" + unknownPath + "'."));
         }
 
         return result;
     }
 
     private static ArrayNode validateObjectArray(FieldDefinition field, JsonNode value,
-                                                 boolean isDraft, List<String> errors, String path) {
+                                                 boolean isDraft, List<Detail> errors, String path) {
         var cleaned = NODES.arrayNode();
 
         if (!value.isArray()) {
-            errors.add("Field '" + path + "': expected array.");
+            errors.add(new Detail("Field '" + path + "': expected array."));
             return cleaned;
         }
 
@@ -153,12 +162,8 @@ public final class CollectionSchemaValidator {
                 }
                 return null;
             }
-            case LONG_TEXT, RICH_TEXT -> {
+            case LONG_TEXT, RICH_TEXT, SELECT -> {
                 return value.isTextual() ? null : "expected string.";
-            }
-            case SELECT -> {
-                if (!value.isTextual()) return "expected string.";
-                return choiceError(field, value.asText());
             }
             case LINK -> {
                 return value.isObject() ? null : "expected object.";
@@ -179,8 +184,6 @@ public final class CollectionSchemaValidator {
                 if (!value.isArray()) return "expected array.";
                 for (JsonNode item : value) {
                     if (!item.isTextual()) return "expected array of strings.";
-                    var error = choiceError(field, item.asText());
-                    if (error != null) return error;
                 }
                 return null;
             }
@@ -198,18 +201,41 @@ public final class CollectionSchemaValidator {
         return false;
     }
 
-
-    private static String choiceError(FieldDefinition field, String value) {
+    private static boolean hasFixedChoices(FieldDefinition field) {
         var source = field.source();
-        if (source == null || source.pointsToCollection() || Boolean.TRUE.equals(field.allowCustom())) {
-            return null;
+        return source != null && !source.pointsToCollection() && !Boolean.TRUE.equals(field.allowCustom())
+                && source.values() != null && !source.values().isEmpty();
+    }
+
+    // Select panelde açılır listedir ve yalnız kodu kabul eder; liste alanına editör adı elle yazar.
+    private static JsonNode validateChoices(FieldDefinition field, JsonNode value, List<Detail> errors, String path) {
+        var source = field.source();
+        if (!value.isArray()) {
+            if (!source.values().contains(value.asText())) {
+                errors.add(choiceError(field, value.asText(), source.values(), path));
+            }
+            return value;
         }
 
-        var values = source.values();
-        if (values == null || values.isEmpty() || values.contains(value)) {
-            return null;
+        var codes = new LinkedHashSet<String>();
+        for (var item : value) {
+            var code = source.codeOf(item.asText());
+            if (code == null) {
+                errors.add(choiceError(field, item.asText(), source.names(), path));
+                return value;
+            }
+            codes.add(code);
         }
+        var cleaned = NODES.arrayNode();
+        codes.forEach(cleaned::add);
+        return cleaned;
+    }
 
-        return "value not in allowed options.";
+    private static Detail choiceError(FieldDefinition field, String value, List<String> choices, String path) {
+        var options = String.join(", ", choices);
+        var row = ROW.matcher(path);
+        return row.find()
+                ? new Detail(CHOICE_INVALID_IN_ROW, field.label(), value, options, Integer.parseInt(row.group(1)) + 1)
+                : new Detail(CHOICE_INVALID, field.label(), value, options);
     }
 }

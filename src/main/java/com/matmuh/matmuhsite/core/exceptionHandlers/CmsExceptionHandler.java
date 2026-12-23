@@ -62,8 +62,8 @@ public class CmsExceptionHandler {
     @ExceptionHandler(CmsValidationException.class)
     public ResponseEntity<ProblemDetailsDto> handleValidation(CmsValidationException exception, HttpServletRequest request) {
 
-        var detail = exception.getErrors().stream()
-                .map(messageResolver::resolve)
+        var detail = exception.getDetails().stream()
+                .map(error -> messageResolver.resolve(error.message(), error.args()))
                 .reduce((a, b) -> a + " " + b)
                 .orElseGet(() -> messageResolver.resolve("error.validation"));
         return problem(HttpStatus.BAD_REQUEST, "Validation failed", detail, request);
