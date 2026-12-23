@@ -34,17 +34,20 @@ public final class ElectiveGroupCollectionSchema {
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.required(FIELD_CODE, FieldType.SHORT_TEXT, "Slot kodu")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Bologna müfredatındaki seçmeli slot kodu, ör. MES2-3G. Sayfa adresi bu koddan üretilir."),
             FieldDefinition.required(FIELD_NAME, FieldType.SHORT_TEXT, "Slot adı")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Müfredatta görünen ad, ör. Mesleki Seçmeli 2."),
             FieldDefinition.of("nameEn", FieldType.SHORT_TEXT, "Slot adı (İngilizce)")
                     .withHelp("İngilizce müfredat sayfasında görünen ad, ör. Professional Elective 2. Boş bırakılırsa Türkçe ad gösterilir."),
             FieldDefinition.of("about", FieldType.LONG_TEXT, "Açıklama"),
             FieldDefinition.of("aboutEn", FieldType.LONG_TEXT, "Açıklama (İngilizce)"),
-            FieldDefinition.of(FIELD_TERM, FieldType.NUMBER, "Yarıyıl").asFilterable(),
+            FieldDefinition.of(FIELD_TERM, FieldType.NUMBER, "Yarıyıl").asFilterable().asSortable(),
             FieldDefinition.select(FIELD_SEMESTER, "Dönem", ChoiceSource.ofValues("FALL", "SPRING", "SUMMER"))
-                    .asFilterable(),
+                    .asFilterable()
+                    .asSortable(),
             FieldDefinition.of(FIELD_DEGREE_LEVELS, FieldType.STRING_ARRAY, "Öğrenim düzeyi")
                     .withSource(ListChoices.DEGREE_LEVELS)
                     .asFilterable()
@@ -52,7 +55,7 @@ public final class ElectiveGroupCollectionSchema {
                             "Birden fazla yazabilirsiniz. Boş bırakılırsa seçenek derslerin düzeylerinden alınır.")),
             FieldDefinition.of("weeklyHours", FieldType.NUMBER, "Haftalık saat"),
             FieldDefinition.of("localCredit", FieldType.NUMBER, "Yerel kredi"),
-            FieldDefinition.of("ects", FieldType.NUMBER, "AKTS"),
+            FieldDefinition.of("ects", FieldType.NUMBER, "AKTS").asSortable(),
             FieldDefinition.of("selectionCount", FieldType.NUMBER, "Seçilecek ders sayısı")
                     .withHelp("Öğrencinin bu slottan kaç ders seçeceği. Varsayılan 1."),
             FieldDefinition.of(FIELD_OPTION_LECTURE_IDS, FieldType.STRING_ARRAY, "Seçenek ders ID'leri")

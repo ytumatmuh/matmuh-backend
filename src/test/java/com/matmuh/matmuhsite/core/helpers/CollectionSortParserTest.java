@@ -6,6 +6,8 @@ import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.entities.cms.FieldType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -21,13 +23,10 @@ class CollectionSortParserTest {
     );
 
     @Test
-    void defaultsToSlugAscending() {
-        var sorts = CollectionSortParser.parse(schema, null);
-
-        assertEquals(1, sorts.size());
-        assertEquals("slug", sorts.get(0).column());
-        assertFalse(sorts.get(0).descending());
-        assertFalse(sorts.get(0).isDataField());
+    void withoutAValueNoOrderIsRequested() {
+        for (var value : new String[]{null, "", "  ", ",", " , "}) {
+            assertEquals(List.of(), CollectionSortParser.parse(schema, value));
+        }
     }
 
     @Test

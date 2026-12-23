@@ -5,6 +5,7 @@ import com.matmuh.matmuhsite.business.constants.CollectionRegistry;
 import com.matmuh.matmuhsite.business.constants.StaffCollectionSchema;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionItemDto;
 import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
+import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionLookupDto;
 import com.matmuh.matmuhsite.core.helpers.CmsLocaleResolver;
 import com.matmuh.matmuhsite.core.helpers.FilePreviewEnricher;
 import com.matmuh.matmuhsite.dataAccess.abstracts.cms.CmsLocaleDao;
@@ -15,39 +16,31 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Sağlayıcı koleksiyonda arama ilk 20 kaydı bellekte süzüyordu: seçici 20. personelden
-// sonrasını bulamıyordu (offering'de hoca seçimi). Arama artık bütün sayfaları tarar.
+// Sağlayıcı koleksiyonda seçici listenin kelime aramasını kullanır: eşleşmeyi veritabanı bulur, sayfalar
+// tek tek gezilmez ve sonuç bellekte ikinci kez süzülmez.
 class CmsCollectionManagerProviderLookupTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private static CollectionItemDto staff(int index) {
-        var dto = new CollectionItemDto();
-        dto.setSlug("staff-" + index);
-        dto.setData(JSON.createObjectNode().put("fullName", index == 137 ? "Prof. Dr. Ayşe Yılmaz" : "Hoca " + index));
-        return dto;
-    }
-
     @Test
-    void findsAMatchBeyondTheFirstPage() {
-        var all = IntStream.range(0, 150).mapToObj(CmsCollectionManagerProviderLookupTest::staff).toList();
+    void asksTheProviderOnceAndKeepsWhatItFinds() {
+        var found = new CollectionItemDto();
+        found.setSlug("ayse-isik");
+        found.setData(JSON.createObjectNode().put("fullName", "Prof. Dr. Ayşe Işık"));
         var provider = mock(CmsCollectionProvider.class);
         when(provider.collectionKey()).thenReturn(StaffCollectionSchema.KEY);
-        when(provider.list(any(), any(), any(), anyInt(), anyInt())).thenAnswer(invocation -> {
-            int offset = invocation.getArgument(3);
-            int limit = invocation.getArgument(4);
-            var page = all.subList(Math.min(offset, all.size()), Math.min(offset + limit, all.size()));
-            return new CollectionListDto(page, all.size(), offset, limit);
-        });
+        when(provider.list(any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(new CollectionListDto(List.of(found), 37, 0, 20));
 
         var localeDao = mock(CmsLocaleDao.class);
         when(localeDao.findAllByOrderByPositionAsc()).thenReturn(List.of());
@@ -57,10 +50,10 @@ class CmsCollectionManagerProviderLookupTest {
                 mock(CollectionSlugAliasDao.class), new CollectionRegistry(), new CmsLocaleResolver(localeDao),
                 enricher, List.of(provider));
 
-        var result = manager.lookup(StaffCollectionSchema.KEY, "yılmaz", null, null, 20);
+        var result = manager.lookup(StaffCollectionSchema.KEY, "isik", null, null, 20);
 
-        assertEquals(1, result.total());
-        assertEquals("staff-137", result.items().get(0).slug());
-        assertEquals("Prof. Dr. Ayşe Yılmaz", result.items().get(0).label());
+        assertEquals(List.of(new CollectionLookupDto.Item("ayse-isik", "Prof. Dr. Ayşe Işık")), result.items());
+        assertEquals(37, result.total());
+        verify(provider, times(1)).list(any(), any(), eq("isik"), eq(List.of()), eq(0), eq(20));
     }
 }

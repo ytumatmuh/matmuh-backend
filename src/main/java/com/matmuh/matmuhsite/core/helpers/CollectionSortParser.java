@@ -40,9 +40,10 @@ public final class CollectionSortParser {
 
     private CollectionSortParser() {}
 
+    // Boş liste "sıra istenmedi" demektir; varsayılanı her koleksiyon kendisi bilir.
     public static List<CollectionSort> parse(CollectionSchema schema, String value) {
         if (value == null || value.isBlank()) {
-            return List.of(CollectionSort.DEFAULT);
+            return List.of();
         }
 
         var terms = new ArrayList<String>();
@@ -54,7 +55,7 @@ public final class CollectionSortParser {
         }
 
         if (terms.isEmpty()) {
-            return List.of(CollectionSort.DEFAULT);
+            return List.of();
         }
 
         if (terms.size() > MAX_SORT_FIELDS) {

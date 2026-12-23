@@ -379,6 +379,56 @@ class CmsProviderFilterDbTest {
         assertEquals(200, list("news?q=pfilt").getStatus());
     }
 
+    // Referans seçici listeyle aynı aramayı kullanır.
+    @ParameterizedTest
+    @CsvSource({"pfiltisik,2", "PFİLTIŞIK,2", "pfiltışık,2", "ayse pfiltisik,1", "Pfiltışık AYŞE,1", "prof. dr. ayşe,1",
+            "ayşe ali pfilt,0", "pfilt%,0"})
+    void thePickerMatchesTurkishLettersAndEveryWord(String q, int expected) throws Exception {
+        var page = lookup("staff", q, 100);
+        var own = page.get("items").findValuesAsText("slug").stream().filter(slug -> slug.startsWith("pfilt-")).toList();
+        assertEquals(expected, own.size(), q);
+        assertEquals(page.get("items").size(), page.get("total").asInt(), q);
+    }
+
+    @Test
+    void thePickerSearchesEveryTableBackedCollection() throws Exception {
+        assertEquals("Prof. Dr. Ayşe Pfiltışık", lookup("staff", "ayse pfiltisik", 20).get("items").get(0).get("label").asText());
+        assertEquals("Pfilt İki", lookup("lectures", "PFILT iki", 20).get("items").get(0).get("label").asText());
+        assertEquals("pfilt-s2", lookup("elective-groups", "pfilt SOSYAL", 20).get("items").get(0).get("slug").asText());
+        assertEquals(B, lookup("lecture-offerings", B, 20).get("items").get(0).get("slug").asText());
+        assertEquals("2091-2092-fall", lookup("academic-terms", "2091-2092 guz", 20).get("items").get(0).get("slug").asText());
+    }
+
+    @Test
+    void thePickerLimitsTheRowsButCountsEveryMatch() throws Exception {
+        for (var i = 0; i < 25; i++) {
+            staffDao.save(Staff.builder().firstName("Çok").lastName("Pfiltçok").slug("pfilt-cok-" + i).build());
+        }
+
+        var page = lookup("staff", "cok pfiltcok", 7);
+        assertEquals(7, page.get("items").size());
+        assertEquals(25, page.get("total").asInt());
+        assertEquals(25, lookup("staff", "PFİLTÇOK", 5000).get("items").size());
+    }
+
+    @Test
+    void chosenRecordsAreResolvedByAddressWithoutTheSearch() throws Exception {
+        var page = json(list("staff/lookup?slugs=pfilt-b,pfilt-yok,pfilt-a&q=baska"));
+        assertEquals(List.of("pfilt-b", "pfilt-a"), slugs(page));
+        assertEquals(2, page.get("total").asInt());
+
+        var tooMany = IntStream.rangeClosed(1, 101).mapToObj(i -> "pfilt-x" + i).toList();
+        assertEquals(400, list("staff/lookup?slugs=" + String.join(",", tooMany)).getStatus());
+        assertEquals(200, list("staff/lookup?slugs=" + String.join(",", tooMany.subList(0, 100))).getStatus());
+    }
+
+    private JsonNode lookup(String key, String q, int limit) throws Exception {
+        var response = mvc.perform(get("/api/cms/collections/" + key + "/lookup").param("q", q)
+                .param("limit", String.valueOf(limit))).andReturn().getResponse();
+        assertEquals(200, response.getStatus(), response.getContentAsString(StandardCharsets.UTF_8));
+        return json(response);
+    }
+
     // Veritabanında başka kayıt olabilir; toplam sayfayla tutmalı, karşılaştırma bu testin kayıtlarıyla.
     private Set<String> found(String key, String q) throws Exception {
         var response = mvc.perform(get("/api/cms/collections/" + key).param("q", q).param("limit", "100")

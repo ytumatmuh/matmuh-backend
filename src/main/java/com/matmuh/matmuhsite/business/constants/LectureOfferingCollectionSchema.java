@@ -53,19 +53,25 @@ public final class LectureOfferingCollectionSchema {
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
             FieldDefinition.required(FIELD_LECTURE_CODE, FieldType.SHORT_TEXT, "Ders kodu")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Katalogdaki ders kodu, ör. MTM1501. Sayfa adresi bu koddan, yıldan, dönemden ve gruptan oluşur."),
             FieldDefinition.required(FIELD_ACADEMIC_YEAR, FieldType.SHORT_TEXT, "Akademik yıl")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("2026-2027 biçiminde."),
             FieldDefinition.requiredSelect(FIELD_SEMESTER, "Yarıyıl", ChoiceSource.ofValues("FALL", "SPRING", "SUMMER"))
-                    .asFilterable(),
+                    .asFilterable()
+                    .asSortable(),
             FieldDefinition.required(FIELD_GROUP_NUMBER, FieldType.NUMBER, "Grup")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Aynı dersin aynı dönemdeki farklı grupları için."),
             FieldDefinition.select(FIELD_STAFF_SLUG, "Eğitmen", ChoiceSource.ofCollection(StaffCollectionSchema.KEY))
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Listeden seçin. Hoca personel listesinde yoksa boş bırakıp alttaki adı yazın."),
             FieldDefinition.of(FIELD_INSTRUCTOR_RAW_NAME, FieldType.SHORT_TEXT, "Eğitmen (ham ad)")
+                    .asSortable()
                     .withHelp("Personel dizininde olmayan hocalar için, ör. Erasmus veya başka bölümden gelen. İkisinden en az biri dolu olmalı."),
             FieldDefinition.readOnly("lectureName", FieldType.SHORT_TEXT, "Ders adı")
                     .asComputed()
@@ -74,7 +80,8 @@ public final class LectureOfferingCollectionSchema {
                     .asComputed()
                     .withHelp("Personel kaydı varsa oradan, yoksa yazdığınız addan gelir."),
             FieldDefinition.select(FIELD_LANGUAGE, "Öğretim dili", ChoiceSource.ofValues("TURKISH", "ENGLISH"))
-                    .asFilterable(),
+                    .asFilterable()
+                    .asSortable(),
             FieldDefinition.of(FIELD_EXAM_WEIGHTS, FieldType.OBJECT_ARRAY, "Sınav ağırlıkları")
                     .withItemFields(EXAM_WEIGHT_FIELDS)
                     .withHelp("Bu hocanın bu dönemdeki değerlendirme yüzdeleri. Dersteki Bologna varsayılanından bağımsızdır."),

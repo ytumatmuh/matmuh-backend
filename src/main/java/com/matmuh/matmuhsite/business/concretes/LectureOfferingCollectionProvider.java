@@ -17,9 +17,11 @@ import com.matmuh.matmuhsite.core.exceptions.MatmuhException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceAlreadyExistsException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
+import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import com.matmuh.matmuhsite.core.helpers.InstructorNames;
 import com.matmuh.matmuhsite.core.helpers.MessageResolver;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.ProviderSort;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.LectureOfferingDao;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
@@ -39,6 +41,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -46,6 +49,15 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "academicYear")
             .and(Sort.by(Sort.Direction.ASC, "groupNumber"));
+
+    private static final String LECTURE_CODE =
+            ProviderSort.text("(SELECT l.code FROM Lecture l WHERE l.id = fk(o.lecture))");
+
+    private static final ProviderSort SORT = new ProviderSort("o", LectureOfferingCollectionSchema.SCHEMA, DEFAULT_SORT,
+            Map.of("slug", List.of(LECTURE_CODE, "o.academicYear", "o.semester", "o.groupNumber"),
+                    LectureOfferingCollectionSchema.FIELD_LECTURE_CODE, List.of(LECTURE_CODE),
+                    LectureOfferingCollectionSchema.FIELD_STAFF_SLUG,
+                    List.of(ProviderSort.text("(SELECT s.slug FROM Staff s WHERE s.id = fk(o.staff))"))));
 
     private final LectureOfferingService lectureOfferingService;
     private final CalendarAdminService calendarAdminService;
@@ -83,7 +95,8 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
+                                  int offset, int limit) {
         var page = lectureOfferingDao.filter(
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_LECTURE_CODE),
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_ACADEMIC_YEAR),
@@ -92,7 +105,7 @@ public class LectureOfferingCollectionProvider implements CmsCollectionProvider 
                 CollectionFilterParser.text(filters, LectureOfferingCollectionSchema.FIELD_STAFF_SLUG),
                 CollectionFilterParser.enumValue(filters, LectureOfferingCollectionSchema.FIELD_LANGUAGE, InstructionLanguage.class),
                 search,
-                OffsetPageable.of(offset, limit, DEFAULT_SORT));
+                OffsetPageable.of(offset, limit, SORT.resolve(sorts)));
 
         var items = page.getContent().stream().map(this::toItem).toList();
         return new CollectionListDto(items, page.getTotalElements(), offset, limit);

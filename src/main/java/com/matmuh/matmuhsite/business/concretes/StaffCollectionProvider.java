@@ -13,7 +13,9 @@ import com.matmuh.matmuhsite.core.exceptions.BusinessRuleException;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
+import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.ProviderSort;
 import com.matmuh.matmuhsite.core.helpers.StaffHistoryParser;
 import com.matmuh.matmuhsite.core.mappers.StaffMapper;
 import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
@@ -23,7 +25,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Validator;
@@ -39,6 +43,8 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, "lastName");
 
+    private static final ProviderSort SORT = new ProviderSort("s", StaffCollectionSchema.SCHEMA, DEFAULT_SORT, Map.of());
+
     private final StaffService staffService;
     private final StaffDao staffDao;
     private final StaffMapper staffMapper;
@@ -53,7 +59,8 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
+                                  int offset, int limit) {
         var page = staffDao.filter(
                 filterText(filters, StaffCollectionSchema.FIELD_FIRST_NAME),
                 filterText(filters, StaffCollectionSchema.FIELD_LAST_NAME),
@@ -62,7 +69,7 @@ public class StaffCollectionProvider implements CmsCollectionProvider {
                 filterGroup(filters),
                 filterText(filters, StaffCollectionSchema.FIELD_ACADEMIC_TITLE),
                 search,
-                OffsetPageable.of(offset, limit, DEFAULT_SORT));
+                OffsetPageable.of(offset, limit, SORT.resolve(sorts)));
 
 
         var items = page.getContent().stream().map(this::toItem).toList();

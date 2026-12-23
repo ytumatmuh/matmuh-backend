@@ -10,7 +10,9 @@ import com.matmuh.matmuhsite.core.dtos.cms.response.CollectionListDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
 import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
+import com.matmuh.matmuhsite.core.helpers.CollectionSortParser.CollectionSort;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
+import com.matmuh.matmuhsite.core.helpers.ProviderSort;
 import com.matmuh.matmuhsite.dataAccess.abstracts.AcademicTermDao;
 import com.matmuh.matmuhsite.entities.AcademicTerm;
 import com.matmuh.matmuhsite.entities.Semester;
@@ -23,11 +25,17 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class AcademicTermCollectionProvider implements CmsCollectionProvider {
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "startDate");
+
+    // academic_terms oluşturma ve güncelleme zamanı tutmaz ama panel bu iki sıralamayı her koleksiyonda sunar:
+    // 400 listeyi hata kutusuna çevirirdi, bu yüzden kabul edilir ve sıraya katılmaz.
+    private static final ProviderSort SORT = new ProviderSort("t", AcademicTermCollectionSchema.SCHEMA, DEFAULT_SORT,
+            Map.of("slug", List.of("t.academicYear", "t.semester"), "created_at", List.of(), "updated_at", List.of()));
 
     private final CalendarAdminService calendarAdminService;
     private final AcademicTermDao academicTermDao;
@@ -56,12 +64,13 @@ public class AcademicTermCollectionProvider implements CmsCollectionProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public CollectionListDto list(ObjectNode filters, String locale, String search, int offset, int limit) {
+    public CollectionListDto list(ObjectNode filters, String locale, String search, List<CollectionSort> sorts,
+                                  int offset, int limit) {
         var page = academicTermDao.filter(
                 CollectionFilterParser.text(filters, AcademicTermCollectionSchema.FIELD_ACADEMIC_YEAR),
                 CollectionFilterParser.enumValue(filters, AcademicTermCollectionSchema.FIELD_SEMESTER, Semester.class),
                 search,
-                OffsetPageable.of(offset, limit, DEFAULT_SORT));
+                OffsetPageable.of(offset, limit, SORT.resolve(sorts)));
 
         var items = page.getContent().stream().map(this::toItem).toList();
         return new CollectionListDto(items, page.getTotalElements(), offset, limit);

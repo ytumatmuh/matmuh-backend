@@ -49,11 +49,12 @@ public final class LectureCollectionSchema {
     );
 
     public static final CollectionSchema SCHEMA = new CollectionSchema(List.of(
-            FieldDefinition.required("name", FieldType.SHORT_TEXT, "Ders adı"),
+            FieldDefinition.required("name", FieldType.SHORT_TEXT, "Ders adı").asSortable(),
             FieldDefinition.of("nameEn", FieldType.SHORT_TEXT, "Ders adı (İngilizce)")
                     .withHelp("İngilizce sayfada görünen ad. Boş bırakılırsa Türkçe ad gösterilir."),
             FieldDefinition.required(FIELD_CODE, FieldType.SHORT_TEXT, "Ders kodu")
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Sayfa adresi bu koddan üretilir. Filtre olarak kullanıldığında ad, kod ve içerikte arama yapar."),
             FieldDefinition.of(FIELD_LANGUAGES, FieldType.STRING_ARRAY, "Eğitim dili")
                     .withSource(ListChoices.LANGUAGES)
@@ -73,13 +74,16 @@ public final class LectureCollectionSchema {
                             "Birden fazla yazabilirsiniz; lisansüstü seçmeli dersler hem Yüksek Lisans hem Doktora içindir. Boş bırakılırsa ders kodundan belirlenir.")),
             FieldDefinition.select(FIELD_TYPE, "Ders türü", ChoiceSource.ofValues(TYPE_OPTIONS))
                     .asFilterable()
+                    .asSortable()
                     .withHelp("Müfredatta zorunlu ve seçmeli bloklarını ayırmak için kullanılır. Bir ders seçmeli bir slota eklendiğinde boşsa otomatik Seçmeli olur."),
             FieldDefinition.select(FIELD_CATEGORY, "Ders kategorisi", ChoiceSource.ofValues(CATEGORY_OPTIONS))
                     .asFilterable()
+                    .asSortable()
                     .withHelp("YÖK ders kategorisi; kategori bazlı kredi dağılımı buradan çıkarılır."),
-            FieldDefinition.of(FIELD_TERM, FieldType.NUMBER, "Yarıyıl").asFilterable(),
+            FieldDefinition.of(FIELD_TERM, FieldType.NUMBER, "Yarıyıl").asFilterable().asSortable(),
             FieldDefinition.select(FIELD_SEMESTER, "Dönem", ChoiceSource.ofValues("FALL", "SPRING", "SUMMER"))
-                    .asFilterable(),
+                    .asFilterable()
+                    .asSortable(),
             FieldDefinition.of("syllabus", FieldType.OBJECT_ARRAY, "Haftalık program")
                     .withItemFields(SYLLABUS_FIELDS)
                     .withHelp("Her satır bir haftanın konusu. Hafta numarasına göre sıralı döner."),
@@ -89,9 +93,10 @@ public final class LectureCollectionSchema {
             FieldDefinition.of("practiceHours", FieldType.NUMBER, "Uygulama saati"),
             FieldDefinition.of("labHours", FieldType.NUMBER, "Laboratuvar saati"),
             FieldDefinition.of("weeklyHours", FieldType.NUMBER, "Haftalık saat (toplam)")
+                    .asSortable()
                     .withHelp("Boş bırakılırsa teori + uygulama + laboratuvar toplamından hesaplanır."),
             FieldDefinition.of("localCredit", FieldType.NUMBER, "Yerel kredi"),
-            FieldDefinition.of("ects", FieldType.NUMBER, "AKTS"),
+            FieldDefinition.of("ects", FieldType.NUMBER, "AKTS").asSortable(),
             FieldDefinition.of("bolognaLink", FieldType.URL, "Bologna sayfası"),
             FieldDefinition.of("notesLink", FieldType.URL, "Not bağlantısı"),
             FieldDefinition.of("noteCount", FieldType.NUMBER, "Not sayısı")
