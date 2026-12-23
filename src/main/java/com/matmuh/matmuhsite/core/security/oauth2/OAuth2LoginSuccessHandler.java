@@ -13,7 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.*;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,11 +23,10 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.security.oauth2.core.user.OAuth2User;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -197,23 +196,22 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
         String accessToken = client.getAccessToken().getTokenValue();
 
-        RestTemplate restTemplate = new RestTemplate(graphRequestFactory());
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(accessToken);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        // İstek fabrikası açıkça yazılı: varsayılanı JDK HttpClient, bağlantı ve proxy davranışı farklı.
+        Map<?, ?> profile = RestClient.builder()
+                .requestFactory(graphRequestFactory())
+                .build()
+                .get()
+                .uri(graphDepartmentUrl)
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(Map.class);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
-                graphDepartmentUrl,
-                HttpMethod.GET,
-                new HttpEntity<>(headers),
-                Map.class
-        );
-
-        if (response.getBody() == null) {
+        if (profile == null) {
             throw new IllegalStateException("Graph returned an empty body");
         }
         logger.debug("Graph API response received");
-        return (String) response.getBody().get("department");
+        return (String) profile.get("department");
     }
 
     private SimpleClientHttpRequestFactory graphRequestFactory() {
