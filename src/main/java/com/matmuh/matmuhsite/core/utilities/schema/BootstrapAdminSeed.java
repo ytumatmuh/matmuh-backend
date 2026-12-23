@@ -108,6 +108,10 @@ public class BootstrapAdminSeed implements ApplicationRunner {
         var id = (UUID) row.get("id");
         var storedPassword = (String) row.get("password");
         grant(id);
+        // Engelli kalırsa tek admin giriş yapamaz, engeli kaldıracak başka admin de yoktur.
+        if (jdbcTemplate.update("UPDATE users SET blocked_at = NULL WHERE id = ? AND blocked_at IS NOT NULL", id) > 0) {
+            logger.warn("Bootstrap admin unblocked existing user {} ({})", id, LogMasks.email(email));
+        }
         // Var olan parola hesabın sahibinindir; env'deki parola onu asla ezmez.
         if (storedPassword == null || storedPassword.isBlank()) {
             jdbcTemplate.update("UPDATE users SET password = ? WHERE id = ?", passwordEncoder.encode(password), id);

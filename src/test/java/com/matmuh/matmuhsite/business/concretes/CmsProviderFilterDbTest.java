@@ -1,0 +1,344 @@
+package com.matmuh.matmuhsite.business.concretes;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matmuh.matmuhsite.business.constants.CollectionRegistry;
+import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
+import com.matmuh.matmuhsite.core.security.JwtService;
+import com.matmuh.matmuhsite.dataAccess.abstracts.AcademicTermDao;
+import com.matmuh.matmuhsite.dataAccess.abstracts.ElectiveGroupDao;
+import com.matmuh.matmuhsite.dataAccess.abstracts.LectureDao;
+import com.matmuh.matmuhsite.dataAccess.abstracts.LectureOfferingDao;
+import com.matmuh.matmuhsite.dataAccess.abstracts.StaffDao;
+import com.matmuh.matmuhsite.dataAccess.abstracts.UserDao;
+import com.matmuh.matmuhsite.entities.AcademicTerm;
+import com.matmuh.matmuhsite.entities.DegreeLevel;
+import com.matmuh.matmuhsite.entities.ElectiveGroup;
+import com.matmuh.matmuhsite.entities.InstructionLanguage;
+import com.matmuh.matmuhsite.entities.Lecture;
+import com.matmuh.matmuhsite.entities.LectureCategory;
+import com.matmuh.matmuhsite.entities.LectureOffering;
+import com.matmuh.matmuhsite.entities.LectureType;
+import com.matmuh.matmuhsite.entities.Role;
+import com.matmuh.matmuhsite.entities.Semester;
+import com.matmuh.matmuhsite.entities.Staff;
+import com.matmuh.matmuhsite.entities.StaffGroup;
+import com.matmuh.matmuhsite.entities.User;
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+// Sağlayıcılı koleksiyonlar kabul ettikleri süzgeci sessizce yok sayıyordu: ?semester=SPRING güz
+// kayıtlarını da döndürüyordu. Kabul edilen her süzgeç ya süzer ya 400 döner.
+@SpringBootTest
+class CmsProviderFilterDbTest {
+
+    private static final String EMAIL = "provider-filter-test@std.yildiz.edu.tr";
+    private static final String A = "pfilt1501-2091-2092-fall-1";
+    private static final String B = "pfilt1501-2091-2092-spring-2";
+    private static final String C = "pfilt1502-2092-2093-fall-1";
+    private static final String D = "pfilt1502-2091-2092-spring-1";
+    private static final Set<String> PROVIDERS =
+            Set.of("lectures", "staff", "elective-groups", "lecture-offerings", "academic-terms");
+
+    @Autowired
+    private WebApplicationContext context;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter securityFilterChain;
+    @Autowired
+    private JwtService jwtService;
+    @Autowired
+    private CollectionRegistry registry;
+    @Autowired
+    private UserDao userDao;
+    @Autowired
+    private LectureDao lectureDao;
+    @Autowired
+    private LectureOfferingDao lectureOfferingDao;
+    @Autowired
+    private StaffDao staffDao;
+    @Autowired
+    private ElectiveGroupDao electiveGroupDao;
+    @Autowired
+    private AcademicTermDao academicTermDao;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private MockMvc mvc;
+    private String token;
+    private Lecture first;
+
+    @BeforeEach
+    void seed() {
+        cleanUp();
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(securityFilterChain).build();
+        token = jwtService.generateToken(userDao.save(User.builder().email(EMAIL).firstName("Test").lastName("Editor")
+                .authorities(Set.of(Role.ROLE_USER, Role.ROLE_EDITOR)).build()));
+
+        first = lectureDao.save(Lecture.builder().code("PFILT1501").name("Pfilt Bir").slug("pfilt1501").term(1)
+                .semester(Semester.FALL).type(LectureType.REQUIRED).category(LectureCategory.values()[0])
+                .degreeLevels(Set.of(DegreeLevel.values()[0])).languages(Set.of(InstructionLanguage.TURKISH)).build());
+        var second = lectureDao.save(Lecture.builder().code("PFILT1502").name("Pfilt İki").slug("pfilt1502").term(2)
+                .semester(Semester.SPRING).type(LectureType.ELECTIVE).category(LectureCategory.values()[1])
+                .degreeLevels(Set.of(DegreeLevel.values()[1])).languages(Set.of(InstructionLanguage.ENGLISH)).build());
+
+        var ayse = staffDao.save(Staff.builder().firstName("Ayşe").lastName("Pfiltışık").academicTitle("Prof. Dr.")
+                .email("pfilt-a@yildiz.edu.tr").avesisLink("https://avesis.yildiz.edu.tr/pfilt-a").slug("pfilt-a")
+                .groups(Set.of(StaffGroup.values()[0])).build());
+        var ali = staffDao.save(Staff.builder().firstName("Ali").lastName("Pfiltışık").academicTitle("Dr.")
+                .email("pfilt-b@yildiz.edu.tr").avesisLink("https://avesis.yildiz.edu.tr/pfilt-b").slug("pfilt-b")
+                .groups(Set.of(StaffGroup.values()[1])).build());
+
+        offering(first, "2091-2092", Semester.FALL, 1, ayse, InstructionLanguage.TURKISH);
+        offering(first, "2091-2092", Semester.SPRING, 2, ali, InstructionLanguage.ENGLISH);
+        offering(second, "2092-2093", Semester.FALL, 1, null, null);
+        offering(second, "2091-2092", Semester.SPRING, 1, ayse, InstructionLanguage.TURKISH);
+
+        electiveGroupDao.save(ElectiveGroup.builder().code("PFILT-S1").name("Mesleki Pfilt").slug("pfilt-s1").term(5)
+                .semester(Semester.FALL).degreeLevels(Set.of(DegreeLevel.values()[0])).build());
+        electiveGroupDao.save(ElectiveGroup.builder().code("PFILT-S2").name("Sosyal Pfilt").slug("pfilt-s2").term(6)
+                .semester(Semester.SPRING).degreeLevels(Set.of(DegreeLevel.values()[1])).build());
+
+        term("2091-2092", Semester.FALL, LocalDate.of(2091, 9, 21));
+        term("2091-2092", Semester.SPRING, LocalDate.of(2092, 2, 11));
+        term("2092-2093", Semester.FALL, LocalDate.of(2092, 9, 21));
+    }
+
+    @AfterEach
+    void cleanUp() {
+        jdbc.update("DELETE FROM lecture_offerings WHERE lecture_id IN (SELECT id FROM lectures WHERE code LIKE 'PFILT%')");
+        for (var table : List.of("lecture_degree_levels", "lecture_languages")) {
+            jdbc.update("DELETE FROM " + table + " WHERE lecture_id IN (SELECT id FROM lectures WHERE code LIKE 'PFILT%')");
+        }
+        jdbc.update("DELETE FROM lectures WHERE code LIKE 'PFILT%'");
+        jdbc.update("DELETE FROM staff_groups WHERE staff_id IN (SELECT id FROM staff WHERE slug LIKE 'pfilt-%')");
+        jdbc.update("DELETE FROM staff WHERE slug LIKE 'pfilt-%'");
+        jdbc.update("DELETE FROM elective_group_degree_levels WHERE elective_group_id IN "
+                + "(SELECT id FROM elective_groups WHERE code LIKE 'PFILT%')");
+        jdbc.update("DELETE FROM elective_groups WHERE code LIKE 'PFILT%'");
+        jdbc.update("DELETE FROM academic_terms WHERE academic_year IN ('2091-2092', '2092-2093')");
+        jdbc.update("DELETE FROM authorities WHERE user_id IN (SELECT id FROM users WHERE email = ?)", EMAIL);
+        jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
+    }
+
+    @Test
+    void offeringsApplyEveryFilter() throws Exception {
+        assertFound("lecture-offerings?lectureCode=pfilt1501", A, B);
+        assertFound("lecture-offerings?lectureCode=PFILT1502", C, D);
+        assertFound("lecture-offerings?lectureCode=PFILT");
+        assertFound("lecture-offerings?academicYear=2092-2093", C);
+        assertFound("lecture-offerings?semester=SPRING", B, D);
+        assertFound("lecture-offerings?semester=fall", A, C);
+        assertFound("lecture-offerings?groupNumber=2", B);
+        assertFound("lecture-offerings?staffSlug=pfilt-a", A, D);
+        assertFound("lecture-offerings?language=ENGLISH", B);
+    }
+
+    @Test
+    void offeringFiltersCombine() throws Exception {
+        assertFound("lecture-offerings?semester=SPRING&lectureCode=PFILT1502", D);
+        assertFound("lecture-offerings?academicYear=2091-2092&staffSlug=pfilt-a&groupNumber=1", A, D);
+        assertFound("lecture-offerings?academicYear=2092-2093&semester=SPRING");
+        assertFound("lecture-offerings?staffSlug=pfilt-yok");
+    }
+
+    @Test
+    void filteredOfferingsPageWithoutLossAndCountOnlyMatches() throws Exception {
+        IntStream.rangeClosed(3, 25).forEach(group ->
+                offering(first, "2091-2092", Semester.SPRING, group, null, InstructionLanguage.TURKISH));
+
+        var read = new ArrayList<String>();
+        for (var offset = 0; offset < 24; offset += 10) {
+            var page = json(list("lecture-offerings?lectureCode=PFILT1501&semester=SPRING&limit=10&offset=" + offset));
+            assertEquals(24, page.get("total").asInt());
+            read.addAll(slugs(page));
+        }
+
+        assertEquals(24, read.size());
+        assertEquals(24, new HashSet<>(read).size());
+        assertTrue(read.stream().allMatch(slug -> slug.startsWith("pfilt1501-2091-2092-spring-")));
+    }
+
+    @Test
+    void aDeletedStaffMemberMatchesNothingButKeepsTheRecordCounted() throws Exception {
+        jdbc.update("UPDATE staff SET is_deleted = true WHERE slug = 'pfilt-a'");
+
+        assertFound("lecture-offerings?staffSlug=pfilt-a");
+        assertFound("lecture-offerings?staffSlug=pfilt-b", B);
+        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, PageRequest.of(0, 1))
+                .getTotalElements());
+    }
+
+    @Test
+    void aDeletedLectureMatchesNothing() throws Exception {
+        jdbc.update("UPDATE lectures SET is_deleted = true WHERE code = 'PFILT1501'");
+
+        assertFound("lecture-offerings?lectureCode=PFILT1501");
+        assertFound("lecture-offerings?lectureCode=PFILT1502", C, D);
+        assertEquals(3, lectureOfferingDao.filter(null, "2091-2092", null, null, null, null, PageRequest.of(0, 1))
+                .getTotalElements());
+    }
+
+    @Test
+    void termsApplyEveryFilter() throws Exception {
+        assertFound("academic-terms?semester=FALL", "2092-2093-fall", "2091-2092-fall");
+        assertFound("academic-terms?academicYear=2091-2092", "2091-2092-spring", "2091-2092-fall");
+        assertFound("academic-terms?academicYear=2091-2092&semester=SPRING", "2091-2092-spring");
+        assertFound("academic-terms?academicYear=2092-2093&semester=SPRING");
+
+        var second = json(list("academic-terms?academicYear=2091-2092&limit=1&offset=1"));
+        assertEquals(2, second.get("total").asInt());
+        assertEquals(List.of("2091-2092-fall"), slugs(second));
+    }
+
+    @Test
+    void staffApplyEveryFilter() throws Exception {
+        assertFound("staff?academicTitle=Dr.", "pfilt-b");
+        assertFound("staff?academicTitle=prof. dr.", "pfilt-a");
+        assertFound("staff?lastName=pfilt&academicTitle=Prof. Dr.", "pfilt-a");
+        assertFound("staff?firstName=ali&academicTitle=Prof. Dr.");
+        assertFound("staff?firstName=ali", "pfilt-b");
+        assertFound("staff?email=pfilt-a@", "pfilt-a");
+        assertFound("staff?avesisLink=pfilt-b", "pfilt-b");
+        assertFound("staff?groups=" + StaffGroup.values()[0], "pfilt-a");
+    }
+
+    @Test
+    void electiveGroupsApplyEveryFilter() throws Exception {
+        assertFound("elective-groups?code=PFILT&name=sosyal", "pfilt-s2");
+        assertFound("elective-groups?code=PFILT-S1&name=sosyal");
+        assertFound("elective-groups?name=mesleki pfilt", "pfilt-s1");
+        assertFound("elective-groups?name=pfilt-s1", "pfilt-s1");
+        assertFound("elective-groups?code=pfilt-s2", "pfilt-s2");
+        assertFound("elective-groups?term=5", "pfilt-s1");
+        assertFound("elective-groups?semester=SPRING", "pfilt-s2");
+        assertFound("elective-groups?degreeLevels=" + DegreeLevel.values()[0], "pfilt-s1");
+    }
+
+    @Test
+    void lecturesApplyEveryFilter() throws Exception {
+        assertFound("lectures?code=pfilt1501", "pfilt1501");
+        assertFound("lectures?term=2", "pfilt1502");
+        assertFound("lectures?semester=FALL", "pfilt1501");
+        assertFound("lectures?type=ELECTIVE", "pfilt1502");
+        assertFound("lectures?category=" + LectureCategory.values()[0], "pfilt1501");
+        assertFound("lectures?degreeLevels=" + DegreeLevel.values()[1], "pfilt1502");
+        assertFound("lectures?languages=ENGLISH", "pfilt1502");
+        assertFound("lectures?languages=ENGLISH,TURKISH", "pfilt1501", "pfilt1502");
+    }
+
+    // Şemaya yeni bir süzülebilir alan eklenip sorguya eklenmezse burada düşer.
+    @Test
+    void noFilterableFieldIsIgnored() throws Exception {
+        for (var key : PROVIDERS) {
+            for (var field : registry.resolve(key).schema().fields().stream().filter(FieldDefinition::filterable).toList()) {
+                var response = list(key + "?" + field.name() + "=987654321");
+                assertTrue(response.getStatus() == 400 || json(response).get("total").asInt() == 0,
+                        () -> key + "." + field.name() + " is accepted but ignored");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"lecture-offerings,semester=YOK", "lecture-offerings,language=YOK", "lecture-offerings,groupNumber=abc",
+            "lecture-offerings,groupNumber=1.5", "lecture-offerings,groupNumber=NaN",
+            "lecture-offerings,groupNumber=99999999999", "academic-terms,semester=YOK", "lectures,semester=YOK",
+            "lectures,term=1.5", "lectures,term=99999999999", "elective-groups,term=NaN", "elective-groups,semester=YOK",
+            "staff,groups=YOK"})
+    void anInvalidValueIs400(String key, String filter) throws Exception {
+        assertProblem(key + "?" + filter, filter.substring(0, filter.indexOf('=')));
+    }
+
+    @Test
+    void anInvalidEnumValueListsTheValidOnes() throws Exception {
+        assertEquals("Field 'semester': invalid value 'YOK'. Valid values: FALL, SPRING, SUMMER.",
+                json(list("lecture-offerings?semester=YOK")).get("detail").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"examWeights", "scheduleSlots", "instructorName", "instructorRawName", "lectureName"})
+    void aComputedOrListFieldIsRefused(String field) throws Exception {
+        assertProblem("lecture-offerings?" + field + "=x", "not filterable");
+    }
+
+    @Test
+    void textSearchIsRefusedInsteadOfIgnored() throws Exception {
+        for (var key : PROVIDERS) {
+            assertProblem(key + "?q=pfilt", "Text search");
+            assertProblem(key + "?q=pfilt&archived=true", "Text search");
+            assertEquals(200, list(key + "?q=").getStatus());
+            assertEquals(200, list(key + "/lookup?q=pfilt").getStatus());
+        }
+        assertEquals(200, list("news?q=pfilt").getStatus());
+    }
+
+    private void assertProblem(String path, String expected) throws Exception {
+        var response = list(path);
+        assertAll(path,
+                () -> assertEquals(400, response.getStatus()),
+                () -> assertTrue(response.getContentType().startsWith("application/problem+json")),
+                () -> assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains(expected)));
+    }
+
+    // Veritabanında başka kayıt olabilir: yalnız bu testin kayıtları karşılaştırılır, toplam ise sayfanın kendisiyle.
+    private void assertFound(String path, String... expected) throws Exception {
+        var page = json(list(path + "&limit=100"));
+        var own = slugs(page).stream()
+                .filter(slug -> slug.startsWith("pfilt") || slug.startsWith("2091-") || slug.startsWith("2092-")).toList();
+        assertEquals(Set.of(expected), new HashSet<>(own), path);
+        assertEquals(expected.length, own.size(), path);
+        assertEquals(page.get("items").size(), page.get("total").asInt(), path);
+    }
+
+    private List<String> slugs(JsonNode page) {
+        var slugs = new ArrayList<String>();
+        page.get("items").forEach(item -> slugs.add(item.get("slug").asText()));
+        return slugs;
+    }
+
+    private MockHttpServletResponse list(String path) throws Exception {
+        return mvc.perform(get("/api/cms/collections/" + path).header("Authorization", "Bearer " + token))
+                .andReturn().getResponse();
+    }
+
+    private JsonNode json(MockHttpServletResponse response) throws Exception {
+        return new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private void offering(Lecture lecture, String year, Semester semester, int group, Staff staff, InstructionLanguage language) {
+        lectureOfferingDao.save(LectureOffering.builder().lecture(lecture).academicYear(year).semester(semester)
+                .groupNumber(group).staff(staff).instructorRawName(staff == null ? "Hoca" : null).language(language).build());
+    }
+
+    private void term(String year, Semester semester, LocalDate start) {
+        academicTermDao.save(AcademicTerm.builder().academicYear(year).semester(semester)
+                .startDate(start).endDate(start.plusMonths(4)).build());
+    }
+}

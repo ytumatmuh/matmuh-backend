@@ -7,6 +7,8 @@ import com.matmuh.matmuhsite.core.dtos.cms.response.FieldDefinition;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -62,5 +64,36 @@ public final class CollectionFilterParser {
             throw new CmsValidationException(errors);
         }
         return result;
+    }
+
+    public static String text(ObjectNode filters, String field) {
+        var node = filters == null ? null : filters.get(field);
+        return node == null || node.isNull() ? null : node.asString();
+    }
+
+    public static Integer integer(ObjectNode filters, String field) {
+        var node = filters == null ? null : filters.get(field);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        var value = node.asDouble();
+        if (value != Math.rint(value) || Math.abs(value) > Integer.MAX_VALUE) {
+            throw new CmsValidationException("Field '" + field + "': invalid value '" + node.asString()
+                    + "', expected a whole number.");
+        }
+        return (int) value;
+    }
+
+    public static <E extends Enum<E>> E enumValue(ObjectNode filters, String field, Class<E> type) {
+        var text = text(filters, field);
+        if (text == null) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(type, text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new CmsValidationException("Field '" + field + "': invalid value '" + text + "'. Valid values: "
+                    + Arrays.stream(type.getEnumConstants()).map(Enum::name).collect(Collectors.joining(", ")) + ".");
+        }
     }
 }

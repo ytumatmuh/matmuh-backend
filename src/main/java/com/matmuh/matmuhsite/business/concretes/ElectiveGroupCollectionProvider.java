@@ -13,6 +13,7 @@ import com.matmuh.matmuhsite.core.dtos.electiveGroup.response.ElectiveGroupDto;
 import com.matmuh.matmuhsite.core.exceptions.CmsValidationException;
 import com.matmuh.matmuhsite.core.exceptions.ConcurrencyConflictException;
 import com.matmuh.matmuhsite.core.exceptions.ResourceNotFoundException;
+import com.matmuh.matmuhsite.core.helpers.CollectionFilterParser;
 import com.matmuh.matmuhsite.core.helpers.OffsetPageable;
 import com.matmuh.matmuhsite.dataAccess.abstracts.ElectiveGroupDao;
 import com.matmuh.matmuhsite.entities.DegreeLevel;
@@ -47,11 +48,14 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
     @Override
     @Transactional(readOnly = true)
     public CollectionListDto list(ObjectNode filters, String locale, int offset, int limit) {
+        var code = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_CODE);
+        var name = CollectionFilterParser.text(filters, ElectiveGroupCollectionSchema.FIELD_NAME);
         var page = electiveGroupDao.search(
                 filterTerm(filters),
                 filterSemester(filters),
                 filterDegreeLevel(filters),
-                filterSearch(filters),
+                code == null ? name : code,
+                code == null ? null : name,
                 OffsetPageable.of(offset, limit, DEFAULT_SORT));
 
         var items = page.getContent().stream()
@@ -140,19 +144,7 @@ public class ElectiveGroupCollectionProvider implements CmsCollectionProvider {
     }
 
     private Integer filterTerm(ObjectNode filters) {
-        var node = filters == null ? null : filters.get(ElectiveGroupCollectionSchema.FIELD_TERM);
-        return node == null || node.isNull() ? null : node.asInt();
-    }
-
-    private String filterSearch(ObjectNode filters) {
-        if (filters == null) {
-            return null;
-        }
-        var node = filters.get(ElectiveGroupCollectionSchema.FIELD_CODE);
-        if (node == null || node.isNull()) {
-            node = filters.get(ElectiveGroupCollectionSchema.FIELD_NAME);
-        }
-        return node == null || node.isNull() ? null : node.asString();
+        return CollectionFilterParser.integer(filters, ElectiveGroupCollectionSchema.FIELD_TERM);
     }
 
     private Semester filterSemester(ObjectNode filters) {
